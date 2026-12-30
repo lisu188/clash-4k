@@ -2,6 +2,8 @@
 // Geometry adapted from the MIT-licensed Clash HD framed renderer by Andrzej Lis.
 // The host owns the sprite table, frame buffer and palettes. Every exported
 // operation is synchronous. Coordinates in a Draw are inclusive like Clash's.
+#include "hd_geometry.h"
+
 namespace {
 using Pixel = unsigned char;
 
@@ -13,7 +15,7 @@ static_assert(sizeof(Draw) == 28);
 constexpr int min(int a, int b) { return a < b ? a : b; }
 constexpr int max(int a, int b) { return a > b ? a : b; }
 bool valid(int w, int h) {
-    return w >= 800 && w <= 3840 && h >= 600 && h <= 2160 && !((w | h) & 1);
+    return hd::supported({w, h}, {800, 600}, {3840, 2160}, true);
 }
 
 struct Frame {
@@ -129,7 +131,9 @@ extern "C" void C4K_Trim_v1(int w, int h, Pixel *image, const Pixel *source,
                             const Pixel *paint, const Pixel *dim) {
     if (!valid(w, h) || !image || !source || !paint || !dim || image == source) return;
     Trim trim{w, image, source, paint, dim};
-    const int x = (w - 640) / 2, y = (h - 480) / 2;
+    hd::Point origin{};
+    if (!hd::center({w, h}, {640, 480}, origin)) return;
+    const int x = origin.x, y = origin.y;
     const int left = x - 34, top = y - 18;
     trim.shadow(left, top, 708, 516, 6);
     trim.shadow(left, top, 708, 516, 3);
