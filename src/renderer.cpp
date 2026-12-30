@@ -1,0 +1,156 @@
+// Clash4K display library, 32-bit cdecl. No CRT, DLL entry point or game globals.
+// Geometry adapted from the MIT-licensed Clash HD framed renderer by Andrzej Lis.
+// The host owns the sprite table, frame buffer and palettes. Every exported
+// operation is synchronous. Coordinates in a Draw are inclusive like Clash's.
+namespace {
+using Pixel = unsigned char;
+
+struct Draw {
+    int index, x, y, left, top, right, bottom;
+};
+static_assert(sizeof(Draw) == 28);
+
+constexpr int min(int a, int b) { return a < b ? a : b; }
+constexpr int max(int a, int b) { return a > b ? a : b; }
+bool valid(int w, int h) {
+    return w >= 800 && w <= 3840 && h >= 600 && h <= 2160 && !((w | h) & 1);
+}
+
+struct Frame {
+    Draw *next;
+
+    void piece(int index, int x, int y, int w, int h, int sx, int sy,
+               int dx, int dy, int width, int height) {
+        const int x0 = max(x, sx), y0 = max(y, sy);
+        const int x1 = min(x + w, sx + width), y1 = min(y + h, sy + height);
+        if (x1 <= x0 || y1 <= y0) return;
+        dx -= sx;
+        dy -= sy;
+        *next++ = {index, x + dx, y + dy, x0 + dx, y0 + dy, x1 + dx - 1, y1 + dy - 1};
+    }
+
+    // The seams of the four original FRAME sprites are deliberately staggered.
+    void band(int dx, int dy, int sx, int sy, int w, int h) {
+        piece(0,   0,   0, 314, 237, sx, sy, dx, dy, w, h);
+        piece(1, 314,   0, 326, 238, sx, sy, dx, dy, w, h);
+        piece(2,   0, 237, 315, 243, sx, sy, dx, dy, w, h);
+        piece(3, 315, 238, 325, 242, sx, sy, dx, dy, w, h);
+    }
+};
+
+// Fade the outer 32 pixels of a small map into the unused playfield.
+// Use a repeatable pattern so stationary edges don't flicker during scrolling.
+void feather(Pixel *line, int length, int step, int outward, int margin) {
+    const int depth = min(32, margin);
+    if (!depth) return;
+    unsigned seed = 0x71c53e29;
+    for (int i = 0; i < length; ++i) {
+        Pixel *p = line + i * step;
+        for (int j = 1; j <= depth; ++j) {
+            seed = seed * 1664525u + 1013904223u;
+            if ((seed >> 24) * unsigned(depth) < unsigned((depth - j) * 256 + 128))
+                p[j * outward] = p[-int((seed >> 13) & 7) * outward];
+        }
+    }
+}
+
+struct Trim {
+    int pitch;
+    Pixel *out;
+    const Pixel *snapshot, *paint, *dim;
+
+    void copy(int x, int y, int w, int h, int sx = -1, int sy = -1) {
+        const Pixel *lut = sx < 0 ? dim : paint;
+        for (int i = 0; i < h; ++i) {
+            Pixel *dst = out + (y + i) * pitch + x;
+            const Pixel *src = sx < 0 ? dst : snapshot + (sy + i) * pitch + sx;
+            for (int j = 0; j < w; ++j) dst[j] = lut[src[j]];
+        }
+    }
+
+    void shadow(int x, int y, int w, int h, int radius) {
+        copy(x - radius, y - radius, w + 2 * radius, radius);
+        copy(x - radius, y + h, w + 2 * radius, radius);
+        copy(x - radius, y, radius, h);
+        copy(x + w, y, radius, h);
+    }
+};
+}  // namespace
+
+// At most 2 * (2 corners + 7 repeats * 2 pieces) + 2 * 5 * 2 sides
+// and one footer. The caller supplies 56 records on its own stack.
+extern "C" int C4K_Frame_v1(int w, int h, Draw *records, int capacity) {
+    if (!valid(w, h) || !records || capacity < 56) return 0;
+    Frame frame{records};
+    for (int side = 0; side < 2; ++side) {
+        const int y = side ? h - 16 : 0, sy = side ? 464 : 0;
+        frame.band(0, y, 0, sy, 32, 16);
+        for (int x = 32; x < w - 32; x += 576)
+            frame.band(x, y, 32, sy, min(576, w - 32 - x), 16);
+        frame.band(w - 32, y, 608, sy, 32, 16);
+        for (int row = 16; row < h - 16; row += 448)
+            frame.band(side ? w - 32 : 0, row, side ? 608 : 0, 16, 32, min(448, h - 16 - row));
+    }
+    const int left = w / 2 - 165;
+    *frame.next++ = {5, left, h - 15, left, h - 15, left + 323, h - 1};
+    return int(frame.next - records);
+}
+
+// Coordinates here exclude the permanent 32/16 pixel frame on each side.
+extern "C" int C4K_Margins_v1(int w, int h, Pixel *pixels,
+                              int left, int right, int top, int bottom) {
+    if (!valid(w, h) || !pixels || unsigned(left) > unsigned(w / 2)
+        || unsigned(right) > unsigned(w / 2) || unsigned(top) > unsigned(h / 2)
+        || unsigned(bottom) > unsigned(h / 2)) return 0;
+    const int width = w - 64, height = h - 32;
+    const int rows = height - top - bottom;
+    if (rows < 64 || width - left - right < 64) return 0;
+    Pixel *area = pixels + 16 * w + 32;
+    for (int i = 0; i < height; ++i) {
+        Pixel *row = area + i * w;
+        if (i < top || i >= height - bottom) {
+            for (int x = 0; x < width; ++x) row[x] = 1;
+        } else {
+            for (int x = 0; x < left; ++x) row[x] = 1;
+            for (int x = width - right; x < width; ++x) row[x] = 1;
+        }
+    }
+    Pixel *start = area + top * w;
+    feather(start + left, rows, w, -1, left);
+    feather(start + width - right - 1, rows, w, 1, right);
+    feather(start, width, 1, -w, top);
+    feather(start + (rows - 1) * w, width, 1, w, bottom);
+    return 1;
+}
+
+// Surround a 640x480 castle with strips sampled from the player's own map.
+// Keep the original backing image and the pixels inside the canvas intact.
+extern "C" void C4K_Trim_v1(int w, int h, Pixel *image, const Pixel *source,
+                            const Pixel *paint, const Pixel *dim) {
+    if (!valid(w, h) || !image || !source || !paint || !dim || image == source) return;
+    Trim trim{w, image, source, paint, dim};
+    const int x = (w - 640) / 2, y = (h - 480) / 2;
+    const int left = x - 34, top = y - 18;
+    trim.shadow(left, top, 708, 516, 6);
+    trim.shadow(left, top, 708, 516, 3);
+    trim.shadow(left, top, 708, 516, 1);
+    trim.shadow(x, y, 640, 480, 2);
+    trim.shadow(x, y, 640, 480, 2);
+    trim.shadow(x, y, 640, 480, 1);
+    for (int side = 0; side < 2; ++side) {
+        const int sy = side ? h - 16 : 0, dy = side ? top + 500 : top;
+        if (side && x + 155 < 608) {
+            // The caption would otherwise get copied into the bottom trim.
+            trim.copy(left, dy, 224, 16, 0, sy);
+            for (int i = 224; i < 676; i += 57)
+                trim.copy(left + i, dy, min(57, 676 - i), 16, 167, sy);
+        } else {
+            trim.copy(left, dy, 351, 16, 0, sy);
+            trim.copy(left + 351, dy, 325, 16, 283, sy);
+        }
+        trim.copy(left + 676, dy, 32, 16, w - 32, sy);
+        const int sx = side ? w - 32 : 0, dx = side ? left + 676 : left;
+        trim.copy(dx, top + 16, 32, 139, sx, 16);
+        trim.copy(dx, top + 155, 32, 345, sx, 119);
+    }
+}
