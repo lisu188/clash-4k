@@ -1,0 +1,5 @@
+LIBRARY Clash4K.dll
+EXPORTS
+    C4K_Frame_v1
+    C4K_Margins_v1
+    C4K_Trim_v1
