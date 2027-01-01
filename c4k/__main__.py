@@ -27,6 +27,7 @@ def main(argv=None):
     mode.add_argument("--verify", action="store_true", help="compare installed copies and DLL")
     parser.add_argument("--replace", action="store_true", help="update intact managed copies")
     parser.add_argument("--import-saves", action="store_true", help="copy into empty Clash4K slots")
+    parser.add_argument("--launcher", action="store_true", help="include the two-file Windows launcher")
     opts = parser.parse_args(argv)
     if opts.list:
         print("\n".join(PRESETS))
@@ -35,7 +36,8 @@ def main(argv=None):
         sizes = [Layout.parse(size) for size in opts.resolution or [DEFAULT]]
         game = opts.game or find_game()
         messages = install(game, sizes, dry_run=opts.dry_run, verify=opts.verify,
-                           replace=opts.replace, import_saves=opts.import_saves)
+                           replace=opts.replace, import_saves=opts.import_saves,
+                           launcher=opts.launcher)
     except (OSError, ValueError) as error:
         print(f"Clash4K could not finish. {error}", file=sys.stderr)
         return 1

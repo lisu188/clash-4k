@@ -104,6 +104,23 @@ class InstallTests(unittest.TestCase):
         self.assertEqual((target / "10.fac").read_bytes(), b"10.fac")
         self.assertFalse((target / "10.fac").samefile(source / "10.fac"))
 
+    def test_optional_launcher_respects_verification_and_ownership(self):
+        cmd = self.root / "Clash4K.cmd"
+        app = self.root / "Clash4K.pyzw"
+        products = {cmd.name: b"command", app.name: b"app"}
+        with patch("c4k.install.launcher_files", return_value=products):
+            install(self.root, [self.a], launcher=True, dry_run=True)
+            self.assertFalse(cmd.exists() or app.exists())
+            install(self.root, [self.a], launcher=True)
+            install(self.root, [self.a], verify=True, launcher=True)
+            app.write_bytes(b"edited")
+            with self.assertRaisesRegex(ValueError, "different"):
+                install(self.root, [self.a], verify=True, launcher=True)
+            with self.assertRaisesRegex(ValueError, "Preserving"):
+                install(self.root, [self.a], launcher=True, replace=True)
+            self.assertEqual(app.read_bytes(), b"edited")
+            self.assertEqual(cmd.read_bytes(), b"command")
+
     def test_reject_linked_destination(self):
         target = self.root / self.a.filename
         try:

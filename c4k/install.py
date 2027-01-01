@@ -7,12 +7,12 @@ import stat
 import tempfile
 
 from .imports import LIBRARY
+from .package import BUNDLE, launcher_files
 from .patch import build
 from .payload import Payload, digest
 from .pe import EXE_SHA256, verify_game
 
 RECEIPT = "Clash4K-build.json"
-BUNDLE = Path(__file__).resolve().parents[1] / "build"
 PRIVATE_DIRS = ("sv4k", "GFX/c4gfx", "c4gfx")
 
 
@@ -124,7 +124,7 @@ def publish(game, changes, directories):
 
 
 def install(game, layouts, *, dry_run=False, verify=False, replace=False,
-            import_saves=False, bundle=BUNDLE):
+            import_saves=False, launcher=False, bundle=BUNDLE):
     """Validate the entire request before publishing any output."""
     game = Path(game).resolve()
     if not layouts or verify and (dry_run or replace or import_saves):
@@ -132,6 +132,8 @@ def install(game, layouts, *, dry_run=False, verify=False, replace=False,
     source = original(game)
     payload = Payload.load(bundle)
     products = {LIBRARY: payload.dll}
+    if launcher:
+        products.update(launcher_files(bundle))
     for layout in dict.fromkeys(layouts):
         products[layout.filename] = build(source, layout, payload.hooks)
 

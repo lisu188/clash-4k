@@ -44,6 +44,31 @@ class ProfileTests(unittest.TestCase):
                 Payload.load(folder)
 
     @unittest.skipUnless(BUILT, "Build the renderer first")
+    def test_require_the_export_table_and_real_code(self):
+        dll = Payload.load(OUT).dll
+        header = pe.u32(dll, 0x3C)
+        optional = header + 24
+        section = optional + struct.unpack_from("<H", dll, header + 20)[0]
+        export = pe.u32(dll, optional + 96)
+        count = struct.unpack_from("<H", dll, header + 6)[0]
+        base = next(at for at in range(section, section + count * 40, 40)
+                    if pe.u32(dll, at + 12) == export)
+        table = pe.u32(dll, base + 20)
+        addresses = table + pe.u32(dll, table + 28) - export
+        ordinals = table + pe.u32(dll, table + 36) - export
+
+        for at, fmt, value in ((optional + 96, "I", 0), (table + 24, "I", 0),
+                               (ordinals, "H", 0xFFFF), (addresses, "I", 0),
+                               (addresses, "I", export), (addresses, "I", 0x7FFFFFFF)):
+            with self.subTest(at=at, value=value):
+                bad = bytearray(dll)
+                struct.pack_into("<" + fmt, bad, at, value)
+                for name in imports.API:
+                    self.assertIn(name.encode("ascii") + b"\0", bad)
+                with self.assertRaisesRegex(ValueError, "32-bit"):
+                    verify_library(bad)
+
+    @unittest.skipUnless(BUILT, "Build the renderer first")
     def test_payload_matches_renderer(self):
         bundle = Payload.load(OUT)
         self.assertIn("turn_prefix", bundle.hooks["symbols"])
