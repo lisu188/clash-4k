@@ -89,213 +89,20 @@ primary_full_blit:
     ja primary_full_fallback
     jne primary_full_cursor_context_valid
     mov esi, DWORD PTR [native_cursor_descriptor]
-    cmp esi, offset flat:native_static_cursor_descriptor_519678
-    je primary_cursor_descriptor_0
-    cmp esi, offset flat:native_static_cursor_descriptor_5196a0
-    je primary_cursor_descriptor_1
-    cmp esi, offset flat:native_static_cursor_descriptor_5196c8
-    je primary_cursor_descriptor_2
-    cmp esi, offset flat:native_static_cursor_descriptor_5196f0
-    je primary_cursor_descriptor_3
-    cmp esi, offset flat:native_static_cursor_descriptor_519718
-    je primary_cursor_descriptor_4
-    cmp esi, offset flat:native_static_cursor_descriptor_519740
-    je primary_cursor_descriptor_5
-    cmp esi, offset flat:native_static_cursor_descriptor_519768
-    je primary_cursor_descriptor_6
-    cmp esi, offset flat:native_static_cursor_descriptor_519790
-    je primary_cursor_descriptor_7
-    cmp esi, offset flat:native_static_cursor_descriptor_5197b8
-    je primary_cursor_descriptor_8
-    cmp esi, offset flat:native_static_cursor_descriptor_5197e0
-    je primary_cursor_descriptor_9
-    cmp esi, offset flat:native_static_cursor_descriptor_519808
-    je primary_cursor_descriptor_10
-    cmp esi, offset flat:native_static_cursor_descriptor_519830
-    je primary_cursor_descriptor_11
-    cmp esi, offset flat:native_static_cursor_descriptor_519858
-    je primary_cursor_descriptor_12
-    cmp esi, offset flat:native_static_cursor_descriptor_519880
-    je primary_cursor_descriptor_13
-    cmp esi, offset flat:native_static_cursor_descriptor_5198a8
-    je primary_cursor_descriptor_14
-    cmp esi, offset flat:native_static_cursor_descriptor_5198d0
-    je primary_cursor_descriptor_15
-    cmp esi, offset flat:native_static_cursor_descriptor_5198f8
-    je primary_cursor_descriptor_16
-    cmp esi, offset flat:native_static_cursor_descriptor_519920
-    je primary_cursor_descriptor_17
-    cmp esi, offset flat:native_static_cursor_descriptor
-    je primary_cursor_descriptor_18
-    jmp primary_full_fallback
-primary_cursor_descriptor_0:
-    cmp DWORD PTR [esi+0x0], 0x1
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x4], 0x1
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x8], 0x0
-    jne primary_full_fallback
-    jmp primary_cursor_descriptor_valid
-primary_cursor_descriptor_1:
-    cmp DWORD PTR [esi+0x0], 0x2
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x4], 0x2
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x8], 0x0
-    jne primary_full_fallback
-    jmp primary_cursor_descriptor_valid
-primary_cursor_descriptor_2:
-    cmp DWORD PTR [esi+0x0], 0x3
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x4], 0x3
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x8], 0x0
-    jne primary_full_fallback
-    jmp primary_cursor_descriptor_valid
-primary_cursor_descriptor_3:
-    cmp DWORD PTR [esi+0x0], 0x4
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x4], 0x4
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x8], 0x0
-    jne primary_full_fallback
-    jmp primary_cursor_descriptor_valid
-primary_cursor_descriptor_4:
-    cmp DWORD PTR [esi+0x0], 0x5
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x4], 0x5
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x8], 0x0
-    jne primary_full_fallback
-    jmp primary_cursor_descriptor_valid
-primary_cursor_descriptor_5:
-    cmp DWORD PTR [esi+0x0], 0x6
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x4], 0x6
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x8], 0x0
-    jne primary_full_fallback
-    jmp primary_cursor_descriptor_valid
-primary_cursor_descriptor_6:
-    cmp DWORD PTR [esi+0x0], 0x8
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x4], 0x8
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x8], 0x0
-    jne primary_full_fallback
-    jmp primary_cursor_descriptor_valid
-primary_cursor_descriptor_7:
-    cmp DWORD PTR [esi+0x0], 0x9
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x4], 0x9
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x8], 0x0
-    jne primary_full_fallback
-    jmp primary_cursor_descriptor_valid
-primary_cursor_descriptor_8:
-    cmp DWORD PTR [esi+0x0], 0xa
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x4], 0xa
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x8], 0x0
-    jne primary_full_fallback
-    jmp primary_cursor_descriptor_valid
-primary_cursor_descriptor_9:
-    cmp DWORD PTR [esi+0x0], 0xb
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x4], 0xb
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x8], 0x0
-    jne primary_full_fallback
-    jmp primary_cursor_descriptor_valid
-primary_cursor_descriptor_10:
-    cmp DWORD PTR [esi+0x0], 0xc
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x4], 0x1a
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x8], 0xa
-    jne primary_full_fallback
-    jmp primary_cursor_descriptor_valid
-primary_cursor_descriptor_11:
-    cmp DWORD PTR [esi+0x0], 0x1f
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x4], 0x26
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x8], 0xa
-    jne primary_full_fallback
-    jmp primary_cursor_descriptor_valid
-primary_cursor_descriptor_12:
-    cmp DWORD PTR [esi+0x0], 0x27
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x4], 0x27
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x8], 0x0
-    jne primary_full_fallback
-    jmp primary_cursor_descriptor_valid
-primary_cursor_descriptor_13:
-    cmp DWORD PTR [esi+0x0], 0x28
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x4], 0x28
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x8], 0x0
-    jne primary_full_fallback
-    jmp primary_cursor_descriptor_valid
-primary_cursor_descriptor_14:
-    cmp DWORD PTR [esi+0x0], 0x29
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x4], 0x29
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x8], 0x0
-    jne primary_full_fallback
-    jmp primary_cursor_descriptor_valid
-primary_cursor_descriptor_15:
-    cmp DWORD PTR [esi+0x0], 0x2a
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x4], 0x2a
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x8], 0x0
-    jne primary_full_fallback
-    jmp primary_cursor_descriptor_valid
-primary_cursor_descriptor_16:
-    cmp DWORD PTR [esi+0x0], 0x2b
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x4], 0x32
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x8], 0xa
-    jne primary_full_fallback
-    jmp primary_cursor_descriptor_valid
-primary_cursor_descriptor_17:
-    cmp DWORD PTR [esi+0x0], 0x33
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x4], 0x33
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x8], 0x0
-    jne primary_full_fallback
-    jmp primary_cursor_descriptor_valid
-primary_cursor_descriptor_18:
-    cmp DWORD PTR [esi+0x0], 0x0
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x4], 0x0
-    jne primary_full_fallback
-    cmp DWORD PTR [esi+0x8], 0x0
-    jne primary_full_fallback
-primary_cursor_descriptor_valid:
-    mov ecx, DWORD PTR [esi+0xc]
-    mov ebp, DWORD PTR [esi+0x10]
-    cmp ecx, 0x1
-    jb primary_full_fallback
-    cmp ecx, 0x40
-    ja primary_full_fallback
-    cmp ebp, 0x1
-    jb primary_full_fallback
-    cmp ebp, 0x40
-    ja primary_full_fallback
-    mov edx, DWORD PTR [esi+0x20]
-    mov eax, DWORD PTR [esi+0x4]
-    sub eax, DWORD PTR [esi]
-    cmp edx, eax
-    ja primary_full_fallback
-    add edx, DWORD PTR [esi]
+    # Resolve the current sprite only for the verified descriptor table
+    # or the separate native fallback. ESI survives the cdecl call.
+    cld
+    push offset flat:cursor_triples
+    push offset flat:native_static_cursor_descriptor
+    push offset flat:cursor_table
+    push esi
+    call DWORD PTR [C4K_Cursor_v1]
+    add esp, 16
+    test eax, eax
+    js primary_full_fallback
+    mov edx, eax
+    mov ecx, [esi+0xc]
+    mov ebp, [esi+0x10]
     mov ebx, DWORD PTR [native_loaded_cursor_sprite_set]
     cmp ebx, 0x10000
     jb primary_full_fallback
@@ -338,249 +145,19 @@ primary_cursor_descriptor_valid:
     jb primary_full_fallback
     cmp edi, 0x7ffdf000
     ja primary_full_fallback
-    mov ecx, DWORD PTR [modal_native]
-    mov eax, ebp
-    add eax, 0xbc
-    jb primary_full_fallback
-    mov edx, ecx
-    add edx, 0xbc
-    jb primary_full_fallback
-    cmp ebp, edx
-    jae primary_cursor_disjoint_header_native
-    cmp eax, ecx
-    jbe primary_cursor_disjoint_header_native
-    jmp primary_full_fallback
-primary_cursor_disjoint_header_native:
-    mov ecx, DWORD PTR [modal_physical]
-    mov eax, ebp
-    add eax, 0xbc
-    jb primary_full_fallback
-    mov edx, ecx
-    add edx, 0xbc
-    jb primary_full_fallback
-    cmp ebp, edx
-    jae primary_cursor_disjoint_header_physical
-    cmp eax, ecx
-    jbe primary_cursor_disjoint_header_physical
-    jmp primary_full_fallback
-primary_cursor_disjoint_header_physical:
-    mov ecx, DWORD PTR [modal_native_pixels]
-    mov eax, ebp
-    add eax, 0xbc
-    jb primary_full_fallback
-    mov edx, ecx
-    add edx, 0x4b000
-    jb primary_full_fallback
-    cmp ebp, edx
-    jae primary_cursor_disjoint_header_native_pixels
-    cmp eax, ecx
-    jbe primary_cursor_disjoint_header_native_pixels
-    jmp primary_full_fallback
-primary_cursor_disjoint_header_native_pixels:
-    mov ecx, DWORD PTR [modal_physical_pixels]
-    mov eax, ebp
-    add eax, 0xbc
-    jb primary_full_fallback
-    mov edx, ecx
-    add edx, offset flat:pixels
-    jb primary_full_fallback
-    cmp ebp, edx
-    jae primary_cursor_disjoint_header_physical_pixels
-    cmp eax, ecx
-    jbe primary_cursor_disjoint_header_physical_pixels
-    jmp primary_full_fallback
-primary_cursor_disjoint_header_physical_pixels:
-    mov ecx, DWORD PTR [modal_native]
-    mov eax, edi
-    add eax, 0x1000
-    jb primary_full_fallback
-    mov edx, ecx
-    add edx, 0xbc
-    jb primary_full_fallback
-    cmp edi, edx
-    jae primary_cursor_disjoint_pixels_native
-    cmp eax, ecx
-    jbe primary_cursor_disjoint_pixels_native
-    jmp primary_full_fallback
-primary_cursor_disjoint_pixels_native:
-    mov ecx, DWORD PTR [modal_physical]
-    mov eax, edi
-    add eax, 0x1000
-    jb primary_full_fallback
-    mov edx, ecx
-    add edx, 0xbc
-    jb primary_full_fallback
-    cmp edi, edx
-    jae primary_cursor_disjoint_pixels_physical
-    cmp eax, ecx
-    jbe primary_cursor_disjoint_pixels_physical
-    jmp primary_full_fallback
-primary_cursor_disjoint_pixels_physical:
-    mov ecx, DWORD PTR [modal_native_pixels]
-    mov eax, edi
-    add eax, 0x1000
-    jb primary_full_fallback
-    mov edx, ecx
-    add edx, 0x4b000
-    jb primary_full_fallback
-    cmp edi, edx
-    jae primary_cursor_disjoint_pixels_native_pixels
-    cmp eax, ecx
-    jbe primary_cursor_disjoint_pixels_native_pixels
-    jmp primary_full_fallback
-primary_cursor_disjoint_pixels_native_pixels:
-    mov ecx, DWORD PTR [modal_physical_pixels]
-    mov eax, edi
-    add eax, 0x1000
-    jb primary_full_fallback
-    mov edx, ecx
-    add edx, offset flat:pixels
-    jb primary_full_fallback
-    cmp edi, edx
-    jae primary_cursor_disjoint_pixels_physical_pixels
-    cmp eax, ecx
-    jbe primary_cursor_disjoint_pixels_physical_pixels
-    jmp primary_full_fallback
-primary_cursor_disjoint_pixels_physical_pixels:
-    mov ecx, DWORD PTR [modal_native]
-    mov eax, ebx
-    add eax, 0x1010
-    jb primary_full_fallback
-    mov edx, ecx
-    add edx, 0xbc
-    jb primary_full_fallback
-    cmp ebx, edx
-    jae primary_cursor_disjoint_resource_native
-    cmp eax, ecx
-    jbe primary_cursor_disjoint_resource_native
-    jmp primary_full_fallback
-primary_cursor_disjoint_resource_native:
-    mov ecx, DWORD PTR [modal_physical]
-    mov eax, ebx
-    add eax, 0x1010
-    jb primary_full_fallback
-    mov edx, ecx
-    add edx, 0xbc
-    jb primary_full_fallback
-    cmp ebx, edx
-    jae primary_cursor_disjoint_resource_physical
-    cmp eax, ecx
-    jbe primary_cursor_disjoint_resource_physical
-    jmp primary_full_fallback
-primary_cursor_disjoint_resource_physical:
-    mov ecx, DWORD PTR [modal_native_pixels]
-    mov eax, ebx
-    add eax, 0x1010
-    jb primary_full_fallback
-    mov edx, ecx
-    add edx, 0x4b000
-    jb primary_full_fallback
-    cmp ebx, edx
-    jae primary_cursor_disjoint_resource_native_pixels
-    cmp eax, ecx
-    jbe primary_cursor_disjoint_resource_native_pixels
-    jmp primary_full_fallback
-primary_cursor_disjoint_resource_native_pixels:
-    mov ecx, DWORD PTR [modal_physical_pixels]
-    mov eax, ebx
-    add eax, 0x1010
-    jb primary_full_fallback
-    mov edx, ecx
-    add edx, offset flat:pixels
-    jb primary_full_fallback
-    cmp ebx, edx
-    jae primary_cursor_disjoint_resource_physical_pixels
-    cmp eax, ecx
-    jbe primary_cursor_disjoint_resource_physical_pixels
-    jmp primary_full_fallback
-primary_cursor_disjoint_resource_physical_pixels:
-    mov ecx, DWORD PTR [modal_native]
-    mov eax, esi
-    add eax, 0x4
-    jb primary_full_fallback
-    mov edx, ecx
-    add edx, 0xbc
-    jb primary_full_fallback
-    cmp esi, edx
-    jae primary_cursor_disjoint_sprite_native
-    cmp eax, ecx
-    jbe primary_cursor_disjoint_sprite_native
-    jmp primary_full_fallback
-primary_cursor_disjoint_sprite_native:
-    mov ecx, DWORD PTR [modal_physical]
-    mov eax, esi
-    add eax, 0x4
-    jb primary_full_fallback
-    mov edx, ecx
-    add edx, 0xbc
-    jb primary_full_fallback
-    cmp esi, edx
-    jae primary_cursor_disjoint_sprite_physical
-    cmp eax, ecx
-    jbe primary_cursor_disjoint_sprite_physical
-    jmp primary_full_fallback
-primary_cursor_disjoint_sprite_physical:
-    mov ecx, DWORD PTR [modal_native_pixels]
-    mov eax, esi
-    add eax, 0x4
-    jb primary_full_fallback
-    mov edx, ecx
-    add edx, 0x4b000
-    jb primary_full_fallback
-    cmp esi, edx
-    jae primary_cursor_disjoint_sprite_native_pixels
-    cmp eax, ecx
-    jbe primary_cursor_disjoint_sprite_native_pixels
-    jmp primary_full_fallback
-primary_cursor_disjoint_sprite_native_pixels:
-    mov ecx, DWORD PTR [modal_physical_pixels]
-    mov eax, esi
-    add eax, 0x4
-    jb primary_full_fallback
-    mov edx, ecx
-    add edx, offset flat:pixels
-    jb primary_full_fallback
-    cmp esi, edx
-    jae primary_cursor_disjoint_sprite_physical_pixels
-    cmp eax, ecx
-    jbe primary_cursor_disjoint_sprite_physical_pixels
-    jmp primary_full_fallback
-primary_cursor_disjoint_sprite_physical_pixels:
-    mov eax, edi
-    add eax, 0x1000
-    jb primary_full_fallback
-    mov edx, ebp
-    add edx, 0xbc
-    jb primary_full_fallback
-    cmp edi, edx
-    jae primary_cursor_backing_disjoint_header
-    cmp eax, ebp
-    jbe primary_cursor_backing_disjoint_header
-    jmp primary_full_fallback
-primary_cursor_backing_disjoint_header:
-    mov eax, edi
-    add eax, 0x1000
-    jb primary_full_fallback
-    mov edx, ebx
-    add edx, 0x1010
-    jb primary_full_fallback
-    cmp edi, edx
-    jae primary_cursor_backing_disjoint_resource
-    cmp eax, ebx
-    jbe primary_cursor_backing_disjoint_resource
-    jmp primary_full_fallback
-primary_cursor_backing_disjoint_resource:
-    mov eax, edi
-    add eax, 0x1000
-    jb primary_full_fallback
-    mov edx, esi
-    add edx, 0x4
-    jb primary_full_fallback
-    cmp edi, edx
-    jae primary_full_cursor_context_valid
-    cmp eax, esi
-    jbe primary_full_cursor_context_valid
-    jmp primary_full_fallback
+    push offset flat:pixels
+    push DWORD PTR [modal_physical_pixels]
+    push DWORD PTR [modal_native_pixels]
+    push DWORD PTR [modal_physical]
+    push DWORD PTR [modal_native]
+    push esi
+    push ebx
+    push edi
+    push ebp
+    call DWORD PTR [C4K_CursorAreas_v1]
+    add esp, 36
+    test eax, eax
+    jz primary_full_fallback
 primary_full_cursor_context_valid:
     call castle_mirror
     cmp eax, 0x1
@@ -945,3 +522,9 @@ table_action:
     popad
     mov eax, offset flat:cursor_object
     jmp 0x435daa
+
+# Initial cursor frame ranges and delays, populated from the local game.
+.balign 4
+.global cursor_triples
+cursor_triples:
+    .space 18 * 12

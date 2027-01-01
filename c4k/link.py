@@ -46,6 +46,7 @@ class Renderer:
                     write32(self.code, at, u32(self.code, at) + values[name])
                     if name in addresses:
                         self.pointers.add(at)
+        self._cursor_ranges()
         self._surface_table()
         self._draw_routines()
 
@@ -57,6 +58,13 @@ class Renderer:
         if pos < 0 or pos + size > len(self.code) or any(self.code[pos:pos + size]):
             raise ValueError(f"Bad reservation for {name}.")
         return pos
+
+    def _cursor_ranges(self):
+        """Keep the original frame range and delay for each of the 18 cursors."""
+        at = self._reserve("cursor_triples", 18 * 12)
+        for i in range(18):
+            self.code[at:at + 12] = self.image.read(0x519678 + 40 * i, 12)
+            at += 12
 
     def _surface_table(self):
         # Use the installed memory surface's own dispatch table. Replace only

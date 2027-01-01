@@ -21,6 +21,7 @@ static class RendererTests
 
     static void Screen(int w, int h)
     {
+        OverlayTests.Minimap(w, h);
         MapTests.Screen(w, h);
         ClipTests.Screen(w, h);
         int[] plan = new int[56 * 7];
@@ -84,6 +85,8 @@ static class RendererTests
     static void Main()
     {
         Check(IntPtr.Size == 4, "run the x86 test binary");
+        OverlayTests.Minimap(640, 480);
+        OverlayTests.Cursor();
         MapTests.RoundTrip();
         PaletteTests.Run();
         int[] draws = new int[56 * 7];
