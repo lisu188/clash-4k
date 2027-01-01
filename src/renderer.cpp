@@ -4,6 +4,7 @@
 // operation is synchronous. Coordinates in a Draw are inclusive like Clash's.
 #include "hd_geometry.h"
 #include "map.h"
+#include "palette.h"
 
 namespace {
 using Pixel = unsigned char;
@@ -238,6 +239,29 @@ extern "C" int C4K_Margins_v1(int w, int h, Pixel *pixels,
     feather(start, width, 1, -w, top);
     feather(start + (rows - 1) * w, width, 1, w, bottom);
     return 1;
+}
+
+// A snapshot owns its source palette. The adapter clears ready after every
+// capture, so the target palette is the only changing key during a fade.
+// Return 1 when the shaded frame was reused, 2 after a fresh translation.
+extern "C" int C4K_Shade_v1(int w, int h, Pixel *image, const Pixel *snapshot,
+                            const clash::Color *source, const clash::Color *target,
+                            clash::Palette *cache, clash::TrimTables *trim, int ready) {
+    if (!valid(w, h) || !image || !snapshot || image == snapshot ||
+        !source || !target || !cache) return 0;
+    if (ready == 1 && cache->matches(target)) return 1;
+    for (int i = 0; i < 256; ++i) cache->entries[i] = target[i];
+    for (int i = 0; i < 256; ++i) {
+        clash::Color c = source[i];
+        cache->remap[i] = cache->shade(c);
+        if (trim) {
+            trim->paint[i] = cache->nearest(c.r, c.g, c.b);
+            c = target[i];
+            trim->dim[i] = cache->nearest(c.r * 3 / 4, c.g * 3 / 4, c.b * 3 / 4);
+        }
+    }
+    for (int i = 0; i < w * h; ++i) image[i] = cache->remap[snapshot[i]];
+    return 2;
 }
 
 // Surround a 640x480 castle with strips sampled from the player's own map.

@@ -110,7 +110,7 @@
 .set modal_physical_pixels, STATE + 0x40
 .set source_palette, STATE + 0x200
 .set target_palette, STATE + 0x600
-.set remap_lut, STATE + 0xa00
+# The cached palette includes the remap table at 0xa00.
 .set shade_active, STATE + 0xb00
 .set shade_ready, STATE + 0xb04
 .set shade_header, STATE + 0xb08
