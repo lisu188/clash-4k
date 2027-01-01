@@ -23,6 +23,19 @@ bool valid_axis(int pixels, int border) {
     return border == 32 ? valid(pixels, 600) : border == 16 && valid(800, pixels);
 }
 
+struct Rect { int left, top, right, bottom; };
+static_assert(sizeof(Rect) == 16);
+
+bool intersect(Rect r, Rect bounds, Rect &out) {
+    r.left = max(r.left, bounds.left);
+    r.top = max(r.top, bounds.top);
+    r.right = min(r.right, bounds.right);
+    r.bottom = min(r.bottom, bounds.bottom);
+    if (r.left > r.right || r.top > r.bottom) return false;
+    out = r;
+    return true;
+}
+
 struct Frame {
     Draw *next;
 
@@ -139,6 +152,45 @@ extern "C" int C4K_MapHit_v1(int w, int h, int cols, int rows, int sx, int sy,
             map->x + map->width != w - 32 || map->y + map->height > h - 16) return 0;
         if (x >= map->x && y < map->y + map->height) return 0;
     }
+    return 1;
+}
+
+// The game passes inclusive endpoint coordinates. Keep the four outline
+// sides independent so clipping across a boundary never invents a new line.
+extern "C" int C4K_Clip_v1(int w, int h, int kind, Rect *parts, int capacity) {
+    enum { Line, Fill, Sprite, Outline };
+    if (!valid(w, h) || !parts || unsigned(kind) > Outline ||
+        capacity < (kind == Outline ? 4 : 1)) return 0;
+    const Rect bounds{32, 16, w - 33, h - 17};
+    Rect r = parts[0];
+    if (kind == Sprite && r.left == -1 && r.top == -1 && r.right == -1 && r.bottom == -1)
+        r = bounds;
+    if (r.left > r.right || r.top > r.bottom) return 0;
+    if (kind == Line && r.left != r.right && r.top != r.bottom) return 0;
+    if (kind != Outline) return intersect(r, bounds, parts[0]);
+
+    int mask = 0;
+    for (int i = 0; i < 4; ++i) {
+        Rect side = r;
+        if (i == 0) side.bottom = r.top;
+        if (i == 1) side.top = r.bottom;
+        if (i == 2) side.right = r.left;
+        if (i == 3) side.left = r.right;
+        if (intersect(side, bounds, parts[i])) mask |= 1 << i;
+    }
+    return mask;
+}
+
+// Only the low words are coordinates at the original 16-bit copy boundary.
+// Empty copies return zero without changing the stack arguments.
+extern "C" int C4K_Copy_v1(unsigned source, unsigned target, int x, int y, int *end) {
+    if (!end) return 0;
+    int w = min(source & 65535, target & 65535);
+    int h = min(source >> 16, target >> 16);
+    Rect r{x & 65535, y & 65535, end[0] & 65535, end[1] & 65535};
+    if (!intersect(r, {0, 0, w - 1, h - 1}, r)) return 0;
+    end[0] = r.right;
+    end[1] = r.bottom;
     return 1;
 }
 
