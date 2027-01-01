@@ -11,3 +11,6 @@ EXPORTS
     C4K_Clip_v1
     C4K_Copy_v1
     C4K_Shade_v1
+    C4K_Cursor_v1
+    C4K_CursorAreas_v1
+    C4K_Minimap_v1

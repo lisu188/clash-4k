@@ -37,6 +37,11 @@ bool intersect(Rect r, Rect bounds, Rect &out) {
     return true;
 }
 
+bool minimap_fits(int w, int h, const clash::Minimap &m) {
+    return m.width && m.height && m.x >= 32 && m.y == 16 &&
+           m.x + m.width == w - 32 && m.y + m.height <= h - 16;
+}
+
 struct Frame {
     Draw *next;
 
@@ -149,11 +154,77 @@ extern "C" int C4K_MapHit_v1(int w, int h, int cols, int rows, int sx, int sy,
     if (x >= w - 224 && y >= h - 80) return 0;
     if (army && x <= 418 && y >= h - 82) return 0;
     if (map) {
-        if (!map->width || !map->height || map->x < 32 || map->y != 16 ||
-            map->x + map->width != w - 32 || map->y + map->height > h - 16) return 0;
+        if (!minimap_fits(w, h, *map)) return 0;
         if (x >= map->x && y < map->y + map->height) return 0;
     }
     return 1;
+}
+
+// Return 2 for a native 640x480 scratch canvas so the game draws its own
+// outline there. Partial visible cells round up to a minimap pixel.
+extern "C" int C4K_Minimap_v1(unsigned surface, int cols, int rows, int sx, int sy,
+                              int scale, const clash::Minimap *map, Rect *out) {
+    const int w = surface & 65535, h = surface >> 16;
+    const bool native = w == 640 && h == 480;
+    const clash::Axis a{w, 32, cols}, b{h, 16, rows};
+    if ((!native && !valid(w, h)) || !map || !out || !a.valid() || !b.valid() ||
+        sx < 0 || sx > a.last() || sy < 0 || sy > b.last() ||
+        scale != (cols * rows <= 2500 ? 4 : 2) ||
+        !minimap_fits(w, h, *map) || map->width != cols * scale + 14 ||
+        map->height != rows * scale + 14) return 0;
+    if (native) return 2;
+    const int x = map->x + 6 + sx * scale, y = map->y + 6 + sy * scale;
+    const int dx = (min(a.span(), (cols - sx) * 64) * scale + 63) / 64;
+    const int dy = (min(b.span(), (rows - sy) * 64) * scale + 63) / 64;
+    *out = {x, y, x + dx + 1, y + dy + 1};
+    return 1;
+}
+
+// The first 18 cursor descriptors form a table of 40-byte records. The
+// native fallback descriptor is separate. Only inspect a recognized record.
+// The expected triples are copied from the verified game when linking.
+extern "C" int C4K_Cursor_v1(const unsigned *cursor, const unsigned *table,
+                             const unsigned *fallback, const unsigned *triples) {
+    if (!cursor || !table || !fallback || !triples) return -1;
+    unsigned first = 0, last = 0, delay = 0;
+    if (cursor != fallback) {
+        int i = 0;
+        while (i < 18 && cursor != table + 10 * i) ++i;
+        if (i == 18) return -1;
+        first = triples[i * 3];
+        last = triples[i * 3 + 1];
+        delay = triples[i * 3 + 2];
+    }
+    if (cursor[0] != first || cursor[1] != last || cursor[2] != delay ||
+        first > last || last >= 1024 || cursor[8] > last - first ||
+        cursor[3] < 1 || cursor[3] > 64 || cursor[4] < 1 || cursor[4] > 64) return -1;
+    return int(first + cursor[8]);
+}
+
+// The cursor may not save its background into any part of either castle
+// surface, its own header, the resource table or the selected sprite header.
+// Addresses are compared as unsigned Win32 offsets and are never dereferenced.
+extern "C" int C4K_CursorAreas_v1(unsigned header, unsigned pixels, unsigned resources,
+                                  unsigned sprite, unsigned native, unsigned physical,
+                                  unsigned nativePixels, unsigned physicalPixels,
+                                  unsigned count) {
+    if (!count || count > 3840 * 2160) return 0;
+    struct Area {
+        unsigned begin, size;
+        bool separate(Area b) const {
+            unsigned end = begin + size, other = b.begin + b.size;
+            return begin && b.begin && end > begin && other > b.begin &&
+                   (begin >= other || end <= b.begin);
+        }
+    };
+    const Area cursor[] = {{header, 188}, {pixels, 4096}, {resources, 4112}, {sprite, 4}};
+    const Area scene[] = {{native, 188}, {physical, 188},
+                          {nativePixels, 640 * 480}, {physicalPixels, count}};
+    for (Area part : cursor)
+        for (Area image : scene)
+            if (!part.separate(image)) return 0;
+    return cursor[1].separate(cursor[0]) && cursor[1].separate(cursor[2]) &&
+           cursor[1].separate(cursor[3]);
 }
 
 // The game passes inclusive endpoint coordinates. Keep the four outline

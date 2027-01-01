@@ -116,6 +116,9 @@ class OriginalProfiles(unittest.TestCase):
         renderer = Renderer(image, screen, self.payload.hooks)
         patch.adapters(image, renderer)
         output = renderer.finish()
+        table = renderer.symbols["cursor_triples"]
+        self.assertEqual(renderer.code[table:table + 216],
+                         b"".join(image.read(0x519678 + 40 * i, 12) for i in range(18)))
         fields = pe.relocations(output)
         for va, name in ((0x418700, "redraw_hook_framed_full_entry"),
                          (0x422180, "castle_root_entry"), (0x42F2F5, "battle_present")):
