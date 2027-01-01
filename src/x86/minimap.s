@@ -5,7 +5,7 @@ minimap_draw_viewport_outline:
     pushfd
     pushad
     mov ebp, esp
-    sub esp, 0x30
+    sub esp, 24
     mov eax, [render_device]
     mov DWORD PTR [ebp-0x4], eax
     test eax, eax
@@ -73,7 +73,6 @@ minimap_target_valid:
     mov eax, [world_ptr]
     test eax, eax
     je minimap_outline_reject
-    mov DWORD PTR [ebp-0xc], eax
     mov edx, DWORD PTR [eax+0x23ec7]
     cmp edx, 0x0
     jl minimap_outline_reject
@@ -82,161 +81,47 @@ minimap_target_valid:
     imul edx, edx, 0x58f
     cmp DWORD PTR [eax+edx+0x2230f], 0x0
     je minimap_outline_reject
+    # The minimap backing dimensions are contiguous unsigned words.
+    mov esi, [minimap_backing]
+    test esi, esi
+    jz minimap_outline_reject
+    cmp esi, [map_surface]
+    je minimap_outline_reject
+    cmp esi, offset flat:primary_surface
+    je minimap_outline_reject
+    mov ecx, [minimap_size]
+    cmp [esi], ecx
+    jne minimap_outline_reject
+    cmp DWORD PTR [esi+4], 0
+    je minimap_outline_reject
+    cmp DWORD PTR [esi+0xb8], offset flat:memory_vtable
+    jne minimap_outline_reject
+
+    cld
+    lea ecx, [ebp-24]
+    push ecx
+    push offset flat:minimap_origin
     movzx edx, BYTE PTR [minimap_scale]
-    cmp edx, 0x2
-    je minimap_scale_valid
-    cmp edx, 0x4
-    jne minimap_outline_reject
-minimap_scale_valid:
-    mov DWORD PTR [ebp-0x10], edx
-    mov ecx, DWORD PTR [eax+WORLD_W]
-    cmp ecx, 0x1
-    jl minimap_outline_reject
-    cmp ecx, 0x64
-    jg minimap_outline_reject
-    mov DWORD PTR [ebp-0x14], ecx
-    mov ecx, DWORD PTR [eax+WORLD_H]
-    cmp ecx, 0x1
-    jl minimap_outline_reject
-    cmp ecx, 0x64
-    jg minimap_outline_reject
-    mov DWORD PTR [ebp-0x18], ecx
-    mov ecx, DWORD PTR [ebp-0x14]
-    imul ecx, DWORD PTR [ebp-0x18]
-    cmp ecx, 0x9c4
-    jg minimap_scale_large_world
-    cmp edx, 0x4
-    jne minimap_outline_reject
-    jmp minimap_scale_matches_world
-minimap_scale_large_world:
-    cmp edx, 0x2
-    jne minimap_outline_reject
-minimap_scale_matches_world:
-    mov ecx, DWORD PTR [eax+SCROLL_X]
-    test ecx, ecx
-    jl minimap_outline_reject
-    cmp ecx, DWORD PTR [ebp-0x14]
-    jge minimap_outline_reject
-    mov DWORD PTR [ebp-0x1c], ecx
-    mov esi, DWORD PTR [ebp-0x4]
-    movzx esi, WORD PTR [esi+0x0]
-    sub esi, 0x40
-    shr esi, 0x6
-    mov ebx, DWORD PTR [ebp-0x14]
-    sub ebx, esi
-    jge minimap_scroll_222e8_max
-    xor ebx, ebx
-minimap_scroll_222e8_max:
-    cmp ecx, ebx
-    jg minimap_outline_reject
-    mov ecx, DWORD PTR [eax+SCROLL_Y]
-    test ecx, ecx
-    jl minimap_outline_reject
-    cmp ecx, DWORD PTR [ebp-0x18]
-    jge minimap_outline_reject
-    mov DWORD PTR [ebp-0x20], ecx
-    mov esi, DWORD PTR [ebp-0x4]
-    movzx esi, WORD PTR [esi+0x2]
-    sub esi, 0x20
-    shr esi, 0x6
-    mov ebx, DWORD PTR [ebp-0x18]
-    sub ebx, esi
-    jge minimap_scroll_222ec_max
-    xor ebx, ebx
-minimap_scroll_222ec_max:
-    cmp ecx, ebx
-    jg minimap_outline_reject
-    mov ecx, DWORD PTR [ebp-0x14]
-    imul ecx, DWORD PTR [ebp-0x10]
-    add ecx, 0xe
-    mov ebx, DWORD PTR [ebp-0x18]
-    imul ebx, DWORD PTR [ebp-0x10]
-    add ebx, 0xe
-    movzx edx, WORD PTR [minimap_size]
-    cmp edx, ecx
-    jne minimap_outline_reject
-    movzx edx, WORD PTR [minimap_height]
-    cmp edx, ebx
-    jne minimap_outline_reject
-    movzx edx, WORD PTR [minimap_origin]
-    cmp edx, 0x20
-    jl minimap_outline_reject
-    add edx, ecx
-    mov esi, DWORD PTR [ebp-0x4]
-    movzx esi, WORD PTR [esi]
-    sub esi, 0x20
-    cmp edx, esi
-    jne minimap_outline_reject
-    cmp WORD PTR [minimap_top], 0x10
-    jne minimap_outline_reject
-    mov esi, DWORD PTR [ebp-0x4]
-    movzx esi, WORD PTR [esi+0x2]
-    sub esi, 0x20
-    cmp ebx, esi
-    jg minimap_outline_reject
-    mov eax, [minimap_backing]
-    test eax, eax
-    je minimap_outline_reject
-    cmp eax, DWORD PTR [map_surface]
-    je minimap_outline_reject
-    cmp eax, offset flat:primary_surface
-    je minimap_outline_reject
-    movzx esi, WORD PTR [eax]
-    cmp esi, ecx
-    jne minimap_outline_reject
-    movzx esi, WORD PTR [eax+0x2]
-    cmp esi, ebx
-    jne minimap_outline_reject
-    cmp DWORD PTR [eax+0x4], 0x0
-    je minimap_outline_reject
-    cmp DWORD PTR [eax+0xb8], offset flat:memory_vtable
-    jne minimap_outline_reject
-    mov eax, DWORD PTR [ebp-0x4]
-    cmp DWORD PTR [eax], 0x1e00280
+    push edx
+    push DWORD PTR [eax+SCROLL_Y]
+    push DWORD PTR [eax+SCROLL_X]
+    push DWORD PTR [eax+WORLD_H]
+    push DWORD PTR [eax+WORLD_W]
+    mov esi, [ebp-4]
+    push DWORD PTR [esi]
+    call DWORD PTR [C4K_Minimap_v1]
+    add esp, 32
+    cmp eax, 2
     je minimap_outline_native640
-    mov eax, DWORD PTR [ebp-0x14]
-    sub eax, DWORD PTR [ebp-0x1c]
-    shl eax, 0x6
-    cmp eax, offset flat:width-64
-    jle minimap_project_x_bounded
-    mov eax, offset flat:width-64
-minimap_project_x_bounded:
-    imul eax, DWORD PTR [ebp-0x10]
-    add eax, 0x3f
-    shr eax, 0x6
-    mov edx, DWORD PTR [ebp-0x1c]
-    imul edx, DWORD PTR [ebp-0x10]
-    movzx ecx, WORD PTR [minimap_origin]
-    add edx, ecx
-    add edx, 0x6
-    mov DWORD PTR [ebp-0x24], edx
-    lea eax, [edx+eax+0x1]
-    mov DWORD PTR [ebp-0x2c], eax
-    mov eax, DWORD PTR [ebp-0x18]
-    sub eax, DWORD PTR [ebp-0x20]
-    shl eax, 0x6
-    cmp eax, offset flat:height-32
-    jle minimap_project_y_bounded
-    mov eax, offset flat:height-32
-minimap_project_y_bounded:
-    imul eax, DWORD PTR [ebp-0x10]
-    add eax, 0x3f
-    shr eax, 0x6
-    mov edx, DWORD PTR [ebp-0x20]
-    imul edx, DWORD PTR [ebp-0x10]
-    movzx ecx, WORD PTR [minimap_top]
-    add edx, ecx
-    add edx, 0x6
-    mov DWORD PTR [ebp-0x28], edx
-    lea eax, [edx+eax+0x1]
-    mov DWORD PTR [ebp-0x30], eax
+    cmp eax, 1
+    jne minimap_outline_reject
     push ebp
-    mov eax, DWORD PTR [ebp-0x4]
-    mov edx, DWORD PTR [ebp-0x24]
-    mov ebx, DWORD PTR [ebp-0x28]
-    mov ecx, DWORD PTR [ebp-0x2c]
+    mov eax, [ebp-4]
+    mov edx, [ebp-24]
+    mov ebx, [ebp-20]
+    mov ecx, [ebp-16]
     push 0x4c
-    push DWORD PTR [ebp-0x30]
+    push DWORD PTR [ebp-12]
     cmp DWORD PTR [ebp-0x8], 0x0
     jne minimap_outline_primary_call_setup
     cld
