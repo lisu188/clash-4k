@@ -22,8 +22,32 @@ present_surface:
     je .Lphysical
     cmp esi, DWORD PTR [map_surface]
     jne .Lnative
-    cmp WORD PTR [esi], 640
+    cmp DWORD PTR [esi], 0x01e00280
     jne .Lnative
+    cmp esi, [menu_canvas]
+    jne .Lcenter
+    mov edi, [play_canvas]
+    test edi, edi
+    je .Lcenter
+    cmp DWORD PTR [edi], offset flat:surface
+    jne .Lcenter
+    # Both title passes need clean margins. Stage the centered image in
+    # the idle map buffer and present it with the physical pitch.
+    cld
+    push 0
+    push 4                         # Title
+    push DWORD PTR [esi+4]
+    push DWORD PTR [edi+4]
+    push offset flat:height
+    push offset flat:width
+    call DWORD PTR [C4K_Canvas_v1]
+    add esp, 24
+    mov edx, offset flat:primary_surface
+    test eax, eax
+    mov eax, edi
+    jne .Lphysical
+    mov eax, esi
+.Lcenter:
     copy_canvas "offset flat:origin_x", "offset flat:origin_y"
     jmp .Lpresent_done
 .Lnative:
@@ -100,12 +124,54 @@ limit_y:
 .Lskip_y:
     ret
 
+# The title loop loads packed PCX rows through the same global that the
+# world uses. Keep its original 640x480 allocation and reuse one wide map
+# across games. Leave scratch surfaces and the castle's temporary owner alone.
+.global title_surface
+title_surface:
+    mov eax, [map_surface]          # displaced source load before the PCX call
+    pushfd
+    test eax, eax
+    je .Ltitle_done
+    cmp eax, [play_canvas]
+    jne .Lcheck_title
+    cmp DWORD PTR [menu_canvas], 0
+    je .Ltitle_done
+    mov eax, [menu_canvas]
+    call select_canvas
+    jmp .Ltitle_done
+.Lcheck_title:
+    cmp DWORD PTR [eax], 0x01e00280
+    jne .Ltitle_done
+    mov [menu_canvas], eax
+.Ltitle_done:
+    popfd
+    ret
+
+select_canvas:
+    push edx
+    mov edx, [map_surface]
+    test edx, edx
+    je .Lselect
+    cmp edx, [render_device]
+    jne .Lselect
+    mov [render_device], eax
+.Lselect:
+    mov [map_surface], eax
+    pop edx
+    ret
+
 ensure_surface:
     mov eax, [map_surface]
     test eax, eax
     je .Lallocate
     cmp DWORD PTR [eax], offset flat:surface
     je .Lready
+    cmp eax, [menu_canvas]
+    jne .Lallocate
+    mov eax, [play_canvas]
+    test eax, eax
+    jne select_canvas
 .Lallocate:
     mov eax, 0xbc
     call 0x461c00
@@ -118,7 +184,11 @@ ensure_surface:
     pop ebx
     test eax, eax
     je .Lready
-    mov [map_surface], eax
+    mov edx, [map_surface]
+    cmp edx, [menu_canvas]
+    jne select_canvas
+    mov [play_canvas], eax
+    jmp select_canvas
 .Lready:
     ret
 

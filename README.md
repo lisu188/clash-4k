@@ -2,7 +2,7 @@
 
 Clash4K is an unofficial display mod for the English GOG edition of Clash for Windows. It builds a separate game executable for each resolution, following [Pharaoh HD](https://github.com/lisu188/pharaoh-hd) and [Heroes4K](https://github.com/lisu188/heroes4k). The original executable and GOG's DirectDraw wrapper stay in place.
 
-**Development preview.** The renderer and builder have passed isolated Windows tests. A 1920×1080 launch on a hidden Windows desktop reached a DirectDraw `DDERR_UNSUPPORTED` dialog before the menu. In-game display and input validation are pending. Keep the original game available.
+**Development preview.** The game reached the adventure map at 800×600, 1024×768, 1280×720, 1920×1080 and 3840×2160 on Windows 98 SE with native DirectDraw. These are isolated compatibility tests. A separate 1920×1080 attempt on a hidden Windows 11 desktop reached a DirectDraw `DDERR_UNSUPPORTED` dialog. Compatibility with the GOG wrapper on modern Windows is still unconfirmed. Keep the original game available.
 
 ## Windows launcher
 
@@ -51,6 +51,15 @@ The supported `clash95.exe` is 1,232,384 bytes with SHA-256 `500055d77d03d514e8d
 The adventure map keeps 64-pixel tiles. The original sprites form a continuous 32-pixel side border and 16-pixel top and bottom bands. At 3840×2160 the terrain area fits 59 columns, 33 complete rows and a 16-pixel partial row. The renderer clips partial cells and centers worlds smaller than the screen.
 
 The existing mouse and keyboard controls remain in use. The minimap and command buttons move with the frame. The minimap’s viewport outline follows the visible terrain, including the last partial cells. Press **M** to toggle the minimap or click it to center the view. The camera keeps the same center tile when changing resolution, as far as the map boundaries allow. On maps smaller than the screen, the camera saves the center of the map itself. For instance, a centered 30×30 world saved at 4K reopens at tile (10, 11) in the top left of an 800×600 view. Menus, castle interiors and the tactical battlefield keep their native artwork in the center. The port currently targets the framed display path from [Clash HD](https://github.com/lisu188/clash-hd). Its separate 200×200 world experiment is outside this build.
+
+### Windows gameplay checks
+
+The Windows 98 SE guest ran the English GOG game from private copies of the game data, with native DirectDraw and no network or audio output. A [display observer](https://github.com/lisu188/pharaoh-hd/tree/66ebc295faa24bcffe135db43d3a49b8f05b496e/tests/windows) recorded matching foreground client and screen dimensions at 8 bits per pixel during gameplay. Screenshots were checked separately against the installed game's border and six command sprites.
+
+- The original game loaded a save at 640×480. All five DLL-based sizes and the standalone 4K build loaded private saves. Removing the mod DLL from a test copy produced the Windows loader's missing-library message.
+- At 1080p, the minimap toggle, corner clicks, camera movement, cavalry inspection, castle and Barracks worked. A new private save reopened at 4K and 800×600. The original slot pairs stayed byte-identical.
+- At 4K, a unit followed a route into a castle. The Barracks showed the new garrison and the Builder information panel. The in-game Load command also opened a different save.
+- The initial run at [d2f4a4e](https://github.com/lisu188/clash-4k/commit/d2f4a4ed0ecc30107637c1671ef41e2075db5051) exposed an upper-left intro and a scrambled title after leaving the map. This revision centers the full-screen movie rectangle and restores the original menu canvas before loading its artwork. The Windows x86 tests check all title pixels over a previously filled screen. Both changes still need a live game recheck.
 
 ## Files
 

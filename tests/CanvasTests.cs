@@ -1,11 +1,11 @@
-// Compare every pixel of a centered castle and a sequence of Barracks blits.
+// Compare centered title and castle pixels and a sequence of Barracks blits.
 // A caller can use Check without writing and fall back after a rejected blit.
 using System;
 using System.Runtime.InteropServices;
 
 static class CanvasTests
 {
-    const int Check = 0, Mirror = 1, Slot = 2, Panel = 3;
+    const int Check = 0, Mirror = 1, Slot = 2, Panel = 3, Title = 4;
     const int Guard = 37, Native = 640 * 480;
     [DllImport("Clash4K.dll", CallingConvention = CallingConvention.Cdecl)]
     static extern int C4K_Canvas_v1(int w, int h, IntPtr dst, IntPtr src,
@@ -54,6 +54,7 @@ static class CanvasTests
             Expect(C4K_Canvas_v1(w, h, dst, IntPtr.Add(end, -1), Check, null) == 0, "overlap");
             Expect(C4K_Canvas_v1(w, h, dst, dst, Mirror, null) == 0, "same buffer");
             Expect(C4K_Canvas_v1(w - 1, h, dst, src, Mirror, null) == 0, "odd width");
+            Expect(C4K_Canvas_v1(w, h, dst, src, Title + 1, null) == 0, "unknown action");
             Expect(C4K_Canvas_v1(w, h, dst, src, Slot, null) == 0, "no slot");
             foreach (int action in new[] {Slot, Panel})
                 foreach (int[] bad in new[] {
@@ -78,6 +79,18 @@ static class CanvasTests
                 new[] {220, 289, 631, 473, 220, 289}) == 1, "quantity panel");
             Compare(image, source, w, h, false);
             Expect(C4K_Canvas_v1(w, h, dst, src, Mirror, null) == 1, "full mirror");
+            Compare(image, source, w, h, true);
+
+            // Model a return from a fully painted map. A packed 640-byte
+            // copy at the top or a stale margin must fail at every size.
+            for (int i = Guard; i < Guard + w * h; ++i) image[i] = 93;
+            Expect(C4K_Canvas_v1(w, h, dst, dst, Title, null) == 0, "title overlap");
+            Expect(C4K_Canvas_v1(w, h, dst, IntPtr.Zero, Title, null) == 0, "no title");
+            for (int i = Guard; i < Guard + w * h; ++i)
+                if (image[i] != 93) throw new Exception("Invalid title cleared the map");
+            Expect(C4K_Canvas_v1(w, h, dst, src, Mirror, null) == 1, "castle surround");
+            Expect(image[Guard] == 93 && image[Guard + w * h - 1] == 93, "castle margins");
+            Expect(C4K_Canvas_v1(w, h, dst, src, Title, null) == 1, "return to title");
             Compare(image, source, w, h, true);
             for (int i = 0; i < Native; ++i)
                 if (source[i] != (byte)(1 + i % 251)) throw new Exception("Castle source changed");

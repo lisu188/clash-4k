@@ -150,6 +150,9 @@ class OriginalProfiles(unittest.TestCase):
                                      (0x511D40, screen.width - 224), (0x511D44, screen.height - 80),
                                      (0x5181C0, screen.offset[0] + 159)):
                     self.assertEqual(pe.u32(out, pe.offset(va, 4)), expected)
+                x, y = screen.offset
+                rect = struct.unpack_from("<4I", out, pe.offset(0x519A00, 16))
+                self.assertEqual(rect, (x, y, x + 640, y + 480))
                 # Retain the old game's data caves and the read-only resources.
                 for start, n in ((0x51B6D0, 208), (0x51BA00, 0x150), (0x4E9880, 144)):
                     pos = pe.offset(start, n)
@@ -169,7 +172,8 @@ class OriginalProfiles(unittest.TestCase):
                          b"".join(image.read(0x519678 + 40 * i, 12) for i in range(18)))
         fields = pe.relocations(output)
         for va, name in ((0x418700, "redraw_hook_framed_full_entry"),
-                         (0x422180, "castle_root_entry"), (0x42F2F5, "battle_present")):
+                         (0x447A74, "title_surface"), (0x422180, "castle_root_entry"),
+                         (0x42F2F5, "battle_present")):
             displacement = struct.unpack_from("<i", output, pe.offset(va, 5) + 1)[0]
             self.assertEqual(va + 5 + displacement, renderer.address(name))
             self.assertNotIn(va + 1, fields)
