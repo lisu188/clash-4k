@@ -24,7 +24,7 @@ def desktop():
     return None
 
 
-def run_action(folder, size, action, replace=False, saves=False):
+def run_action(folder, size, action, replace=False, saves=False, standalone=False):
     if not folder.strip():
         raise ValueError("Choose the folder containing clash95.exe.")
     game = Path(folder).expanduser().resolve()
@@ -37,14 +37,16 @@ def run_action(folder, size, action, replace=False, saves=False):
         if not regular(game / "DATA", True) or not regular(game / "DATA" / "GFX3.RES"):
             raise ValueError("Select the installed GOG game. DATA\\GFX3.RES is missing.")
 
+    name = layout.executable(standalone)
     if action == "verify":
-        install(game, [layout], verify=True)
-        return f"Verified {layout.filename} and Clash4K.dll."
-    install(game, [layout], replace=replace, import_saves=saves)
+        install(game, [layout], verify=True, standalone=standalone)
+        extra = "" if standalone else " and Clash4K.dll"
+        return f"Verified {name}{extra}."
+    install(game, [layout], replace=replace, import_saves=saves, standalone=standalone)
     if action == "play":
-        subprocess.Popen([str(game / layout.filename)], cwd=game)
-        return f"Started {layout.filename}."
-    return f"{layout.filename} is ready in the game folder."
+        subprocess.Popen([str(game / name)], cwd=game)
+        return f"Started {name}."
+    return f"{name} is ready in the game folder."
 
 
 class Launcher:
@@ -56,6 +58,7 @@ class Launcher:
         self.screen = screen
         self.folder = tk.StringVar(window, str(find_game()))
         self.resolution = tk.StringVar(window, DEFAULT)
+        self.load_dll = tk.BooleanVar(window, True)
         self.saves = tk.BooleanVar(window)
         self.replace = tk.BooleanVar(window)
         self.summary = tk.StringVar(window)
@@ -87,6 +90,8 @@ class Launcher:
                                                                         padx=(8, 12))
             ttk.Label(settings, text=f"Desktop   {screen[0]} × {screen[1]}").grid(row=0, column=2)
         ttk.Label(panel, textvariable=self.summary).grid(sticky="w", pady=(0, 14))
+        ttk.Checkbutton(panel, text="Load Clash4K.dll at startup",
+                        variable=self.load_dll).grid(sticky="w", pady=(0, 4))
         ttk.Checkbutton(panel, text="Copy original saves into empty Clash4K slots",
                         variable=self.saves).grid(sticky="w")
         ttk.Checkbutton(panel, text="Update older copies if their files are unchanged",
@@ -106,6 +111,7 @@ class Launcher:
         self.message = ttk.Label(panel, textvariable=self.status, wraplength=480)
         self.message.grid(sticky="ew", pady=(12, 0))
         self.resolution.trace_add("write", self.preview)
+        self.load_dll.trace_add("write", self.preview)
         if screen:
             self.fit()
         self.preview()
@@ -119,7 +125,8 @@ class Launcher:
             self.summary.set("Use an even size from 800x600 through 3840x2160.")
             return
         cols, rows = layout.tiles
-        self.summary.set(f"{cols} × {rows} full map tiles    /    {layout.filename}")
+        name = layout.executable(standalone=not self.load_dll.get())
+        self.summary.set(f"{cols} × {rows} full map tiles    /    {name}")
 
     def browse(self):
         from tkinter.filedialog import askdirectory
@@ -143,7 +150,7 @@ class Launcher:
         self.window.update_idletasks()
         try:
             result = run_action(self.folder.get(), self.resolution.get(), action,
-                                self.replace.get(), self.saves.get())
+                                self.replace.get(), self.saves.get(), not self.load_dll.get())
         except (OSError, ValueError) as error:
             self.message.configure(foreground="#922b1e")
             self.status.set(str(error))
