@@ -99,6 +99,8 @@
 .set shade_header, STATE + 0xb08
 .set shade_buffer, STATE + 0xb0c
 .set building_menu, STATE + 0xb10
+.set menu_canvas, STATE + 0xb14
+.set play_canvas, STATE + 0xb18
 .set paint_lut, STATE + 0xc00
 .set dim_lut, STATE + 0xd00
 .set snapshot, STATE + 0x1000

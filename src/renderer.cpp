@@ -238,15 +238,15 @@ extern "C" int C4K_CursorAreas_v1(unsigned header, unsigned pixels, unsigned res
            cursor[1].separate(cursor[3]);
 }
 
-// Copy native castle pixels at their centered position. Slot updates come
+// Copy native menu or castle pixels at their centered position. Slot updates come
 // from the two six-unit rows of the Barracks. The quantity panel has a fixed
 // top left and can be partially redrawn. Reject unrecognized transfers before
 // touching either buffer so the adapter can use the original draw operation.
 extern "C" int C4K_Canvas_v1(int w, int h, Pixel *dst, const Pixel *src,
                              unsigned action, const Transfer *piece) {
-    enum { Check, Mirror, Slot, Panel };
+    enum { Check, Mirror, Slot, Panel, Title };
     hd::Point origin{};
-    if (!valid(w, h) || action > Panel || !hd::center({w, h}, {640, 480}, origin)) return 0;
+    if (!valid(w, h) || action > Title || !hd::center({w, h}, {640, 480}, origin)) return 0;
     using Address = decltype(sizeof(0));
     const Range<Address> screen{reinterpret_cast<Address>(dst), unsigned(w * h)};
     const Range<Address> canvas{reinterpret_cast<Address>(src), 640 * 480};
@@ -254,6 +254,12 @@ extern "C" int C4K_Canvas_v1(int w, int h, Pixel *dst, const Pixel *src,
     if (action == Check) return 1;
 
     Rect r{0, 0, 639, 479};
+    // The title replaces the previous scene. Castle updates instead keep
+    // the shaded map surrounding the canvas. Validate both ranges first.
+    if (action == Title) {
+        __builtin_memset(dst, 0, screen.size);
+        action = Mirror;
+    }
     if (action != Mirror) {
         if (!piece) return 0;
         r = piece->source;

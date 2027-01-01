@@ -26,6 +26,11 @@ def geometry(image, layout):
     translate(image, 2 * x, 0x401A62, 0x404669, 0x40AFC4, 0x460426, 0x46053B, 0x461AB2)
     translate(image, 2 * y, 0x401A4D, 0x404664, 0x40AFBF, 0x46042D, 0x46052D, 0x461AAD)
 
+    # DirectDraw's video player takes an exclusive RECT. Only translate its
+    # full-screen path. In-game framed clips use separate local coordinates.
+    for index, (old, delta) in enumerate(((0, x), (0, y), (640, x), (480, y))):
+        image.constant(0x519A00 + index * 4, old, old + delta)
+
     # Native whole-tile loops. The two remaining bands are drawn by the
     # clipping adapters, including a partial bottom-right corner only once.
     translate(image, columns - 9, 0x40734B, 0x40743A, 0x407507, 0x4075CF, 0x4076C1, 0x4077EF,
@@ -139,6 +144,7 @@ def adapters(image, renderer):
     jump("minimap_native_outline_hook", 0x40D633)
     jump("primary_full_blit", 0x401E30)
     jump("map_init", 0x40B76A)
+    call("title_surface", 0x447A74)
     jump("limit_x", 0x40D560, 8)
     jump("cursor_extent", 0x460E11, 38)
     call("limit_y", 0x40D59F)
