@@ -31,7 +31,7 @@ The supported `clash95.exe` is 1,232,384 bytes with SHA-256 `500055d77d03d514e8d
 
 The adventure map keeps 64-pixel tiles. The original sprites form a continuous 32-pixel side border and 16-pixel top and bottom bands. At 3840×2160 the terrain area fits 59 columns, 33 complete rows and a 16-pixel partial row. The renderer clips partial cells and centers worlds smaller than the screen.
 
-The existing mouse and keyboard controls remain in use. The minimap and command buttons move with the frame. The camera converts saved tile coordinates when switching between display sizes. Menus, castle interiors and the tactical battlefield keep their native artwork in the center. The port currently targets the framed display path from [Clash HD](https://github.com/lisu188/clash-hd). Its separate 200×200 world experiment is outside this build.
+The existing mouse and keyboard controls remain in use. The minimap and command buttons move with the frame. The camera keeps the same center tile when changing resolution, as far as the map boundaries allow. On maps smaller than the screen, the camera saves the center of the map itself. For instance, a centered 30×30 world saved at 4K reopens at tile (10, 11) in the top left of an 800×600 view. Menus, castle interiors and the tactical battlefield keep their native artwork in the center. The port currently targets the framed display path from [Clash HD](https://github.com/lisu188/clash-hd). Its separate 200×200 world experiment is outside this build.
 
 ## Files
 
@@ -46,15 +46,15 @@ python3 -B tools/build.py
 python3 -B -m unittest -v
 ```
 
-The build produces a matched `build/Clash4K.dll`, `build/hooks.json` and `build/renderer.json`. The freestanding C++17 renderer implements frame layout, terrain margins and castle trim. [hd_geometry.h](src/hd_geometry.h) handles configurable screen bounds and centering. The [x86 adapters](src/x86/hooks.s) bridge the game's Watcom register convention. The linker resolves addresses for the selected screen, adds loader relocations and keeps render state in zero-filled memory. The drawing fragments and memory-surface dispatch table come from the verified local installation.
+The build produces a matched `build/Clash4K.dll`, `build/hooks.json` and `build/renderer.json`. The freestanding C++17 renderer implements frame layout, terrain margins, castle trim, tile projection, map hit testing and camera conversion. [map.h](src/map.h) uses the same insets for drawing and picking. [hd_geometry.h](src/hd_geometry.h) handles configurable screen bounds and centering. The [x86 adapters](src/x86/hooks.s) bridge the game’s Watcom register convention, read the active game objects and store the results in the packed save fields. Some clipping, palette conversion and redraw logic still runs in the adapters. The linker resolves addresses for the selected screen, adds loader relocations and keeps render state in zero-filled memory. The drawing fragments and memory-surface dispatch table come from the verified local installation.
 
 Run the following on Windows for the x86 DLL tests and optional original-backed tests.
 
 ```powershell
-& "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319\csc.exe" /nologo /platform:x86 /optimize+ /out:build\RendererTests.exe tests\RendererTests.cs
+& "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319\csc.exe" /nologo /platform:x86 /optimize+ /out:build\RendererTests.exe tests\*.cs
 .\build\RendererTests.exe
 $env:CLASH_GAME = 'C:\Clash'
 py -3 -B -m unittest -v
 ```
 
-Tests without the game use synthetic data. Original-backed tests read the installed executable into memory. Keep game files, local builds, saves and captures private. The [license](LICENSE) covers contributors' work. All rights to the game and its assets remain with their respective owners.
+The Windows harness checks 11 display sizes and map dimensions from 1 to 100 tiles. It exercises clipped edges, minimap clicks, the command and portrait areas, and camera save/load conversions. These isolated checks do not run the game. Tests without the game use synthetic data. Original-backed tests read the installed executable into memory. Keep game files, local builds, saves and captures private. The [license](LICENSE) covers contributors' work. All rights to the game and its assets remain with their respective owners.
