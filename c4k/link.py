@@ -1,0 +1,113 @@
+"""Link the portable display object and the verified local drawing routines."""
+
+import struct
+
+from .imports import bind_renderer
+from .pe import BASE, CODE, align, u32
+
+
+def write32(data, at, value):
+    struct.pack_into("<I", data, at, value & 0xFFFFFFFF)
+
+
+def dimensions(layout):
+    w, h = layout.width, layout.height
+    x, y = layout.offset
+    c, r = layout.tiles
+    vc, vr = layout.visible
+    return dict(width=w, height=h, origin_x=x, origin_y=y, columns=c, rows=r,
+                visible_x=vc, visible_y=vr, partial_x=(w - 64) % 64, partial_y=(h - 32) % 64,
+                half_cols=c // 2, half_rows=r // 2, camera_shift_x=4 - c // 2,
+                camera_shift_y=3 - r // 2, world_start=16 * w + 32, negative_w=-w,
+                surface=w | (h << 16), pixels=w * h, dwords=w * h // 4,
+                max_buffer=0x7FFFFFFF - w * h, remaining_width=w - x,
+                slab=w * y, below=w * (h - y), canvas_start=w * y + x,
+                right_strip=w * y + w - x)
+
+
+class Renderer:
+    def __init__(self, image, layout, obj):
+        self.code = bytearray.fromhex(obj["text"])
+        self.symbols = obj["symbols"]
+        self.pointers = set()
+        self.image = image
+        self.layout = layout
+        self.bss = 4096 + 2 * layout.pixels
+        state = CODE + align(len(self.code), 4096)
+        addresses = {".text": CODE, "IMAGE": BASE, "STATE": state,
+                     "SHADED": state + 4096 + layout.pixels, **bind_renderer(image)}
+        values = {**dimensions(layout), **addresses, "relative": -CODE}
+        for name, offsets in obj["fields"].items():
+            for at in offsets:
+                if name in ("width16", "height16"):
+                    addend = struct.unpack_from("<h", self.code, at)[0]
+                    struct.pack_into("<H", self.code, at, addend + values[name[:-2]])
+                else:
+                    write32(self.code, at, u32(self.code, at) + values[name])
+                    if name in addresses:
+                        self.pointers.add(at)
+        self._surface_table()
+        self._draw_routines()
+
+    def address(self, name):
+        return CODE + self.symbols[name]
+
+    def _reserve(self, name, size):
+        pos = self.symbols[name]
+        if pos < 0 or pos + size > len(self.code) or any(self.code[pos:pos + size]):
+            raise ValueError(f"Bad reservation for {name}.")
+        return pos
+
+    def _surface_table(self):
+        # Use the installed memory surface's own dispatch table. Replace only
+        # the primitives that may cross the visible edge of a boundary tile.
+        at = self._reserve("clip_table", 80)
+        table = self.image.read(0x50EE24, 80)
+        adapters = {5: "line", 6: "outline", 7: "fill", 13: "sprite"}
+        for i, (routine,) in enumerate(struct.iter_unpack("<I", table)):
+            if i in adapters:
+                routine = self.address("clipping_" + adapters[i])
+            if routine:
+                write32(self.code, at + i * 4, routine)
+                self.pointers.add(at + i * 4)
+
+    def _copy(self, name, start, length, calls, omit=None):
+        """Reuse only a local drawing span. Preserve its branches and loader fields."""
+        at = self._reserve(name, length)
+        chunk = self.image.read(start, length)
+        self.code[at:at + length] = chunk
+        for site in self.image.fields.intersection(range(start, start + length)):
+            self.pointers.add(at + site - start)
+        for pos in calls:
+            if chunk[pos] != 0xE8:
+                raise ValueError(f"Missing draw call at {start + pos:#x}")
+            if pos == omit:
+                self.code[at + pos:at + pos + 5] = b"\x90" * 5
+            else:
+                displacement = u32(chunk, pos + 1) + start - (CODE + at)
+                write32(self.code, at + pos + 1, displacement)
+        return at
+
+    def _draw_routines(self):
+        w, h = self.layout.width, self.layout.height
+
+        def translate(at, offsets, delta):
+            for i in offsets:
+                write32(self.code, at + i, u32(self.code, at + i) + delta)
+
+        banner = self._copy("turn_prefix", 0x40A600, 0x12B,
+                            (0x28, 0x77, 0xAC, 0xDC, 0xFD, 0x123))
+        translate(banner, (0x45, 0x87, 0xD3, 0xD8, 0x11F), w - 640)
+        translate(banner, (0x38, 0x94, 0xCE, 0x11A), h - 480)
+
+        # The adapter has already installed font 7. Avoid a second lazy load.
+        start = 0x42355A
+        army = self._copy("portrait_suffix", start, 0x1BB,
+                          (0x0A, 0x74, 0xC3, 0xF3, 0x139, 0x17D), omit=0xF3)
+        translate(army, (0x23, 0x84, 0xE4, 0x129, 0x195), h - 482)
+        translate(army, (0x30,), 3)
+        for va in (0x4235EA, 0x423642, 0x42367F, 0x42368F, 0x4236C2):
+            self.code[army + va - start + 2] += 3
+
+    def finish(self):
+        return self.image.finish(self.code, self.pointers, self.bss)

@@ -1,0 +1,109 @@
+import json
+import os
+from pathlib import Path
+import struct
+import tempfile
+import unittest
+
+from c4k import imports, patch, pe
+from c4k.layout import Layout, PRESETS
+from c4k.link import dimensions, Renderer
+from c4k.payload import HOOKS, LIBRARY, MANIFEST, Payload, manifest, verify_library
+
+OUT = Path(__file__).resolve().parents[1] / "build"
+BUILT = (OUT / MANIFEST).is_file()
+GAME = os.environ.get("CLASH_GAME")
+
+
+class ProfileTests(unittest.TestCase):
+    def test_partial_rows_and_columns(self):
+        for size in (*PRESETS, "802x602", "832x608", "3840x600", "800x2160"):
+            with self.subTest(size=size):
+                screen = Layout.parse(size)
+                d = dimensions(screen)
+                self.assertEqual(d["columns"] * 64 + d["partial_x"], screen.width - 64)
+                self.assertEqual(d["rows"] * 64 + d["partial_y"], screen.height - 32)
+                self.assertEqual(d["columns"] + bool(d["partial_x"]), d["visible_x"])
+                self.assertEqual(d["rows"] + bool(d["partial_y"]), d["visible_y"])
+                self.assertEqual(d["right_strip"] - d["canvas_start"], 640)
+                self.assertEqual(d["slab"] + d["below"], screen.pixels)
+
+    def test_reject_incomplete_or_wrong_library(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            with self.assertRaisesRegex(ValueError, "Missing"):
+                Payload.load(folder)
+            dll, hooks = bytes(1024), b"{}"
+            (folder / MANIFEST).write_text(json.dumps(manifest(dll, hooks)))
+            (folder / HOOKS).write_bytes(hooks)
+            (folder / LIBRARY).write_bytes(b"modified")
+            with self.assertRaisesRegex(ValueError, "match"):
+                Payload.load(folder)
+            (folder / LIBRARY).write_bytes(dll)
+            with self.assertRaisesRegex(ValueError, "32-bit"):
+                Payload.load(folder)
+
+    @unittest.skipUnless(BUILT, "Build the renderer first")
+    def test_payload_matches_renderer(self):
+        bundle = Payload.load(OUT)
+        self.assertIn("turn_prefix", bundle.hooks["symbols"])
+        for entry in imports.API:
+            self.assertIn(entry, bundle.hooks["fields"])
+        for wrong in (bundle.dll[:200], bundle.dll.replace(b"\x4c\x01", b"\x64\x86"),
+                      bundle.dll.replace(imports.API[0].encode("ascii"), b"bad")):
+            with self.assertRaises(ValueError):
+                verify_library(wrong)
+
+
+@unittest.skipUnless(BUILT and GAME, "Build the renderer and set CLASH_GAME for local GOG checks")
+class OriginalProfiles(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.original = (Path(GAME) / "clash95.exe").read_bytes()
+        cls.payload = Payload.load(OUT)
+
+    def test_game_copies(self):
+        for size in (*PRESETS, "802x602", "832x608"):
+            with self.subTest(size=size):
+                screen = Layout.parse(size)
+                out = patch.build(self.original, screen, self.payload.hooks)
+                self.assertEqual(pe.u32(out, pe.CHECKSUM), pe.checksum(out))
+                self.assertIn(b"Clash4K.dll\0", out)
+                self.assertIn(b"sv4k\\%d.dat\0", out)
+                self.assertNotIn(b"save\\%d.dat\0", out)
+                self.assertNotIn(b"options.cfg\0", out)
+                self.assertIn(b"clash4k.rec\0", out)
+                for va, expected in ((0x461AB2, screen.width), (0x461AAD, screen.height),
+                                     (0x511D40, screen.width - 224), (0x511D44, screen.height - 80),
+                                     (0x5181C0, screen.offset[0] + 159)):
+                    self.assertEqual(pe.u32(out, pe.offset(va, 4)), expected)
+                # Retain the old game's data caves and the read-only resources.
+                for start, n in ((0x51B6D0, 208), (0x51BA00, 0x150), (0x4E9880, 144)):
+                    pos = pe.offset(start, n)
+                    self.assertEqual(out[pos:pos+n], self.original[pos:pos+n])
+                raw = pe.u32(out, pe.SECTIONS + 6 * 40 + 20)
+                self.assertEqual(out[raw:raw+0xA00], self.original[pe.RESOURCE:pe.RESOURCE+0xA00])
+                pe.verify_game(self.original)
+
+    def test_branches_and_rebased_pointers(self):
+        image = pe.Image(self.original)
+        screen = Layout(3840, 2160)
+        renderer = Renderer(image, screen, self.payload.hooks)
+        patch.adapters(image, renderer)
+        output = renderer.finish()
+        fields = pe.relocations(output)
+        for va, name in ((0x418700, "redraw_hook_framed_full_entry"),
+                         (0x422180, "castle_root_entry"), (0x42F2F5, "battle_present")):
+            displacement = struct.unpack_from("<i", output, pe.offset(va, 5) + 1)[0]
+            self.assertEqual(va + 5 + displacement, renderer.address(name))
+            self.assertNotIn(va + 1, fields)
+        self.assertIn(0x435DAB, fields)
+        for at in renderer.pointers:
+            self.assertIn(pe.CODE + at, fields)
+            pointer = pe.u32(renderer.code, at)
+            self.assertLessEqual(pe.BASE, pointer)
+            self.assertLess(pointer, pe.BASE + pe.u32(output, pe.OPTIONAL + 56))
+        for at in self.payload.hooks["fields"]["relative"]:
+            target = pe.CODE + at + 4 + struct.unpack_from("<i", renderer.code, at)[0]
+            self.assertTrue(0x401000 <= target < 0x4E9A00)
+            self.assertNotIn(pe.CODE + at, fields)
