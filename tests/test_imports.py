@@ -16,16 +16,23 @@ class RendererImports(unittest.TestCase):
 
     def verify_imports(self, image):
         original = bytes(image.data[imp.IDATA:imp.IDATA + imp.USED])
-        slots = imp.bind_renderer(image)
+        code = bytearray(b"abcde")
+        slots = imp.bind_renderer(image, code)
+        self.assertEqual(code[:8], b"abcde\0\0\0")
         data = image.data
 
         def pos(rva):
             self.assertTrue(imp.RVA <= rva < imp.RVA + imp.SIZE)
             return imp.IDATA + rva - imp.RVA
 
+        def readonly(rva):
+            at = rva - (pe.CODE - pe.BASE)
+            self.assertTrue(8 <= at < len(code))
+            return at
+
         def string(rva):
-            start = pos(rva)
-            return data[start:data.index(0, start)].decode("ascii")
+            start = readonly(rva)
+            return code[start:code.index(0, start)].decode("ascii")
 
         self.assertEqual(original, data[imp.IDATA:imp.IDATA + imp.USED])
         at, size = struct.unpack_from("<II", data, imp.IMPORTS)
@@ -35,12 +42,14 @@ class RendererImports(unittest.TestCase):
         lookup, timestamp, forward, name, iat = struct.unpack_from("<5I", data, pos(at) + 180)
         self.assertEqual((timestamp, forward, string(name)), (0, 0, "Clash4K.dll"))
         for i, symbol in enumerate(imp.API):
-            info = pe.u32(data, pos(lookup) + i * 4)
+            info = pe.u32(code, readonly(lookup) + i * 4)
+            self.assertEqual(info % 2, 0)
+            self.assertEqual(code[readonly(info):readonly(info) + 2], bytes(2))
             self.assertEqual(info, pe.u32(data, pos(iat) + i * 4))
             self.assertEqual(string(info + 2), symbol)
             self.assertEqual(slots[symbol], pe.BASE + iat + i * 4)
-        for table in (lookup, iat):
-            self.assertEqual(pe.u32(data, pos(table) + len(slots) * 4), 0)
+        self.assertEqual(pe.u32(data, pos(iat) + len(slots) * 4), 0)
+        self.assertEqual(pe.u32(code, readonly(lookup) + len(slots) * 4), 0)
 
     def test_import_layout(self):
         self.verify_imports(self.image)
@@ -48,11 +57,11 @@ class RendererImports(unittest.TestCase):
     def test_unknown_data_and_double_link_rejected(self):
         self.image.data[-1] = 1
         with self.assertRaises(ValueError):
-            imp.bind_renderer(self.image)
+            imp.bind_renderer(self.image, bytearray())
         self.image.data[-1] = 0
-        imp.bind_renderer(self.image)
+        imp.bind_renderer(self.image, bytearray())
         with self.assertRaises(ValueError):
-            imp.bind_renderer(self.image)
+            imp.bind_renderer(self.image, bytearray())
 
     @unittest.skipUnless(os.environ.get("CLASH_GAME"), "Set CLASH_GAME for local GOG checks")
     def test_original_imports_retained(self):

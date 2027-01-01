@@ -3,6 +3,7 @@
 // The host owns the sprite table, frame buffer and palettes. Every exported
 // operation is synchronous. Coordinates in a Draw are inclusive like Clash's.
 #include "hd_geometry.h"
+#include "map.h"
 
 namespace {
 using Pixel = unsigned char;
@@ -16,6 +17,10 @@ constexpr int min(int a, int b) { return a < b ? a : b; }
 constexpr int max(int a, int b) { return a > b ? a : b; }
 bool valid(int w, int h) {
     return hd::supported({w, h}, {800, 600}, {3840, 2160}, true);
+}
+
+bool valid_axis(int pixels, int border) {
+    return border == 32 ? valid(pixels, 600) : border == 16 && valid(800, pixels);
 }
 
 struct Frame {
@@ -78,6 +83,64 @@ struct Trim {
     }
 };
 }  // namespace
+
+// Return X in EAX and Y in EDX. The host can write the two words to either
+// the live camera or an unaligned save record. All ones means leave it alone.
+extern "C" unsigned long long C4K_Camera_v1(int w, int h, int cols, int rows,
+                                             int action, int x, int y) {
+    const clash::Axis a{w, 32, cols}, b{h, 16, rows};
+    if (!valid(w, h) || !a.valid() || !b.valid()) return ~0ull;
+    if (action == clash::Center) {
+        if (unsigned(x) >= unsigned(cols) || unsigned(y) >= unsigned(rows)) return ~0ull;
+        x = a.center(x);
+        y = b.center(y);
+    } else if (action == clash::Load) {
+        x = a.convert(x, 9, a.full());
+        y = b.convert(y, 7, b.full());
+    } else if (action == clash::Save) {
+        x = a.convert(x, a.full(), 9);
+        y = b.convert(y, b.full(), 7);
+    } else {
+        return ~0ull;
+    }
+    return (static_cast<unsigned long long>(y) << 32) | unsigned(x);
+}
+
+// Only the projected origin is capped. The drawing code clips the far edge.
+// The stock mouse call has already subtracted the 32 or 16 pixel border.
+extern "C" int C4K_Project_v1(int pixels, int border, int tiles, int cell) {
+    const clash::Axis axis{pixels, border, tiles};
+    if (!valid_axis(pixels, border) || unsigned(cell) > 100) return -1;
+    return min(pixels - border - 1, border + axis.inset() + cell * 64);
+}
+
+extern "C" int C4K_Mouse_v1(int pixels, int border, int tiles, int pixel) {
+    const clash::Axis axis{pixels, border, tiles};
+    if (!valid_axis(pixels, border)) return pixel;
+    return int(unsigned(pixel) - unsigned(axis.inset()));
+}
+
+extern "C" int C4K_Edges_v1(int w, int h, int cols, int rows, int sx, int sy,
+                             clash::Edges *edges) {
+    const clash::Axis a{w, 32, cols}, b{h, 16, rows};
+    if (!edges || !valid(w, h) || !a.valid() || !b.valid()) return 0;
+    *edges = {a.inset(), a.trailing(sx), b.inset(), b.trailing(sy)};
+    return edges->right != 0 || edges->bottom != 0;
+}
+
+extern "C" int C4K_MapHit_v1(int w, int h, int cols, int rows, int sx, int sy,
+                              int x, int y, const clash::Minimap *map, int army) {
+    const clash::Axis a{w, 32, cols}, b{h, 16, rows};
+    if (!valid(w, h) || !a.contains(x, sx) || !b.contains(y, sy)) return 0;
+    if (x >= w - 224 && y >= h - 80) return 0;
+    if (army && x <= 418 && y >= h - 82) return 0;
+    if (map) {
+        if (!map->width || !map->height || map->x < 32 || map->y != 16 ||
+            map->x + map->width != w - 32 || map->y + map->height > h - 16) return 0;
+        if (x >= map->x && y < map->y + map->height) return 0;
+    }
+    return 1;
+}
 
 // At most 2 * (2 corners + 7 repeats * 2 pieces) + 2 * 5 * 2 sides
 // and one footer. The caller supplies 56 records on its own stack.

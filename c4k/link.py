@@ -17,8 +17,7 @@ def dimensions(layout):
     vc, vr = layout.visible
     return dict(width=w, height=h, origin_x=x, origin_y=y, columns=c, rows=r,
                 visible_x=vc, visible_y=vr, partial_x=(w - 64) % 64, partial_y=(h - 32) % 64,
-                half_cols=c // 2, half_rows=r // 2, camera_shift_x=4 - c // 2,
-                camera_shift_y=3 - r // 2, world_start=16 * w + 32, negative_w=-w,
+                negative_w=-w,
                 surface=w | (h << 16), pixels=w * h, dwords=w * h // 4,
                 max_buffer=0x7FFFFFFF - w * h, remaining_width=w - x,
                 slab=w * y, below=w * (h - y), canvas_start=w * y + x,
@@ -33,9 +32,10 @@ class Renderer:
         self.image = image
         self.layout = layout
         self.bss = 4096 + 2 * layout.pixels
+        imports = bind_renderer(image, self.code)
         state = CODE + align(len(self.code), 4096)
         addresses = {".text": CODE, "IMAGE": BASE, "STATE": state,
-                     "SHADED": state + 4096 + layout.pixels, **bind_renderer(image)}
+                     "SHADED": state + 4096 + layout.pixels, **imports}
         values = {**dimensions(layout), **addresses, "relative": -CODE}
         for name, offsets in obj["fields"].items():
             for at in offsets:

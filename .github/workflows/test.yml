@@ -62,7 +62,7 @@ jobs:
         working-directory: bundle
       - shell: pwsh
         run: |
-          & "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319\csc.exe" /nologo /platform:x86 /optimize+ /out:bundle\build\RendererTests.exe tests\RendererTests.cs
+          & "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319\csc.exe" /nologo /platform:x86 /optimize+ /out:bundle\build\RendererTests.exe tests\*.cs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           & .\bundle\build\RendererTests.exe
           exit $LASTEXITCODE
