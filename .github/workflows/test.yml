@@ -29,10 +29,17 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -B tools/build.py
+      - run: python3 -B -m unittest -v
       - uses: actions/upload-artifact@v4
         with:
-          name: renderer
-          path: build/Clash4K.dll
+          name: Clash4K-Windows
+          path: |
+            README.md
+            LICENSE
+            c4k/*.py
+            build/Clash4K.dll
+            build/hooks.json
+            build/renderer.json
           retention-days: 7
 
   windows-x86:
@@ -44,11 +51,18 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: renderer
-          path: build
+          name: Clash4K-Windows
+          path: bundle
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -B -m c4k --list
+        working-directory: bundle
+      - run: python -B -c "from c4k.payload import Payload; Payload.load('build')"
+        working-directory: bundle
       - shell: pwsh
         run: |
-          & "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319\csc.exe" /nologo /platform:x86 /optimize+ /out:build\RendererTests.exe tests\RendererTests.cs
+          & "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319\csc.exe" /nologo /platform:x86 /optimize+ /out:bundle\build\RendererTests.exe tests\RendererTests.cs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          & .\build\RendererTests.exe
+          & .\bundle\build\RendererTests.exe
           exit $LASTEXITCODE

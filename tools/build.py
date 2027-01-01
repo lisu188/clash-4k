@@ -1,6 +1,8 @@
 """Build the freestanding x86 DLL with GNU g++ and binutils on Linux."""
 
 import hashlib
+import json
+import sys
 from pathlib import Path
 import subprocess
 import tempfile
@@ -44,4 +46,13 @@ def renderer():
 
 
 if __name__ == "__main__":
+    from assemble import assemble
+    sys.path.insert(0, str(ROOT))
+    from c4k.payload import HOOKS, MANIFEST, manifest
+
+    run("g++", "-std=c++17", "-m32", "-ffreestanding", "-Wall", "-Wextra", "-Werror",
+        "-fsyntax-only", "tests/geometry.cpp")
     renderer()
+    assemble(ROOT, OUT / HOOKS)
+    files = manifest(DLL.read_bytes(), (OUT / HOOKS).read_bytes())
+    (OUT / MANIFEST).write_text(json.dumps(files, indent=2) + "\n", encoding="ascii")

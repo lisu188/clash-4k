@@ -1,29 +1,60 @@
 # Clash4K
 
-Clash4K is an unofficial display mod in development for the English GOG edition of Clash for Windows. It follows the separate-copy approach of [Pharaoh HD](https://github.com/lisu188/pharaoh-hd) and [Heroes4K](https://github.com/lisu188/heroes4k). The first component is a version-specific Windows executable builder. The playable renderer and installer are still in development.
+Clash4K is an unofficial display mod for the English GOG edition of Clash for Windows. It builds a separate game executable for each resolution, following [Pharaoh HD](https://github.com/lisu188/pharaoh-hd) and [Heroes4K](https://github.com/lisu188/heroes4k). The original executable and GOG's DirectDraw wrapper stay in place.
 
-The default 3840×2160 layout leaves 3776×2128 pixels for terrain inside the original frame. This fits 59 columns, 33 full rows and 16 pixels of the next row at the original 64-pixel tile scale. Each resolution has its own output name.
+**Development preview.** The renderer and builder have passed isolated Windows tests. A 1920×1080 launch on a hidden Windows desktop reached a DirectDraw `DDERR_UNSUPPORTED` dialog before the menu. In-game display and input validation are pending. Keep the original game available.
 
-## Development
+## Build a copy
 
-Use Python 3.11 or newer. Run the source tests from the checkout with `python -B -m unittest -v`. To include the local game checks in PowerShell, set the game directory before running the tests.
+Use the Windows bundle from the [Test workflow](https://github.com/lisu188/clash-4k/actions/workflows/test.yml) or build the sources below. Extract the whole bundle to a writable folder and use Python 3.11 or newer. From that folder in PowerShell, substitute your installed game directory.
 
 ```powershell
-$env:CLASH_GAME = 'C:\Clash'
-py -3 -B -m unittest -v
+py -3 -B -m c4k --game 'C:\Clash' --dry-run
+py -3 -B -m c4k --game 'C:\Clash' -r 3840x2160 -r 1920x1080
+py -3 -B -m c4k --game 'C:\Clash' -r 3840x2160 -r 1920x1080 --verify
 ```
 
-The supported `clash95.exe` is 1,232,384 bytes with SHA-256 `500055d77d03d514e8d3168506bd10f67cd8569bcc450604ff8192f46cdaf3ae`. Local checks read the game into memory and leave the installation untouched. Game files, screenshots, saves and generated copies must stay private.
+Open `Clash4K.exe` for 3840×2160 or `Clash4K-1920x1080.exe` for the other copy. Keep `Clash4K.dll` beside the generated executables. Windows resolves the renderer through an explicit import at startup. The builder never attaches to a running process.
 
-Based on the display research in [Clash HD](https://github.com/lisu188/clash-hd). The [license](LICENSE) covers contributors' work. All rights to the game and its assets remain with their respective owners.
+| Option | Effect |
+| --- | --- |
+| `--list` | Print common sizes. |
+| `-r WIDTHxHEIGHT` | Choose an even width from 800 to 3840 and an even height from 600 to 2160. The default is 3840×2160. |
+| `--dry-run` | Check the game and build in memory without writing files. |
+| `--verify` | Rebuild in memory and compare the selected installed copies and DLL byte for byte. |
+| `--replace` | Update a prior build only if its current hash matches the local build record. |
+| `--import-saves` | Copy original numbered save pairs into empty Clash4K slots. Existing Clash4K slots take priority. |
 
-## Renderer library
+The supported `clash95.exe` is 1,232,384 bytes with SHA-256 `500055d77d03d514e8d3168506bd10f67cd8569bcc450604ff8192f46cdaf3ae`. The game still needs its own resources and a display backend capable of the selected mode. A successful file check cannot establish that the driver supports a mode.
 
-The Windows loader resolves three versioned rendering functions in `Clash4K.dll` through the new copy's import table. GOG's DirectDraw wrapper stays in place. The library uses the game's original frame sprites and palette and contains no artwork. It has no entry point or runtime dependencies.
+## Display and controls
 
-Build with `python3 -B tools/build.py` on x86-64 Linux with GNU g++ and binutils, including the i386pe linker. The build writes `build/Clash4K.dll`. Run the following in Windows PowerShell to test the real 32-bit DLL with synthetic frame buffers.
+The adventure map keeps 64-pixel tiles. The original sprites form a continuous 32-pixel side border and 16-pixel top and bottom bands. At 3840×2160 the terrain area fits 59 columns, 33 complete rows and a 16-pixel partial row. The renderer clips partial cells and centers worlds smaller than the screen.
+
+The existing mouse and keyboard controls remain in use. The minimap and command buttons move with the frame. The camera converts saved tile coordinates when switching between display sizes. Menus, castle interiors and the tactical battlefield keep their native artwork in the center. The port currently targets the framed display path from [Clash HD](https://github.com/lisu188/clash-hd). Its separate 200×200 world experiment is outside this build.
+
+## Files
+
+All generated resolutions share `sv4k\`, `clash4k.cfg` and `clash4k.rec`. The builder seeds preferences and records only when absent. Other private outputs are `clsh4.log`, `bttl4k.log`, `c4gfx\` and `GFX\c4gfx\`. The `Clash4K-build.json` receipt tracks generated executables and the library. You can always start the original `clash95.exe` to use the original slots. Back up Clash4K saves before removing any files.
+
+## Source build
+
+Use Python 3.11+, GNU g++ and binutils with ELF i386 and i386pe support on x86-64 Linux. There are no Python package dependencies. Build before copying the checkout to Windows.
+
+```sh
+python3 -B tools/build.py
+python3 -B -m unittest -v
+```
+
+The build produces a matched `build/Clash4K.dll`, `build/hooks.json` and `build/renderer.json`. The freestanding C++17 renderer implements frame layout, terrain margins and castle trim. [hd_geometry.h](src/hd_geometry.h) handles configurable screen bounds and centering. The [x86 adapters](src/x86/hooks.s) bridge the game's Watcom register convention. The linker resolves addresses for the selected screen, adds loader relocations and keeps render state in zero-filled memory. The drawing fragments and memory-surface dispatch table come from the verified local installation.
+
+Run the following on Windows for the x86 DLL tests and optional original-backed tests.
 
 ```powershell
 & "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319\csc.exe" /nologo /platform:x86 /optimize+ /out:build\RendererTests.exe tests\RendererTests.cs
 .\build\RendererTests.exe
+$env:CLASH_GAME = 'C:\Clash'
+py -3 -B -m unittest -v
 ```
+
+Tests without the game use synthetic data. Original-backed tests read the installed executable into memory. Keep game files, local builds, saves and captures private. The [license](LICENSE) covers contributors' work. All rights to the game and its assets remain with their respective owners.
