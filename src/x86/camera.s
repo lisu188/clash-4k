@@ -21,36 +21,18 @@ bounded_copy:
     movzx ecx, WORD PTR [ebp+0x34]
     cmp ebx, ecx
     jne camera_native
-    movzx ecx, WORD PTR [esi]
-    movzx edi, WORD PTR [primary_surface]
-    cmp ecx, edi
-    cmova ecx, edi
-    test ecx, ecx
-    je camera_empty
-    cmp eax, ecx
-    jae camera_empty
-    dec ecx
-    movzx edx, WORD PTR [ebp+0x28]
-    cmp edx, eax
-    jb camera_empty
-    cmp edx, ecx
-    cmova edx, ecx
-    mov DWORD PTR [ebp+0x28], edx
-    movzx ecx, WORD PTR [esi+0x2]
-    movzx edi, WORD PTR [primary_height]
-    cmp ecx, edi
-    cmova ecx, edi
-    test ecx, ecx
-    je camera_empty
-    cmp ebx, ecx
-    jae camera_empty
-    dec ecx
-    movzx edx, WORD PTR [ebp+0x2c]
-    cmp edx, ebx
-    jb camera_empty
-    cmp edx, ecx
-    cmova edx, ecx
-    mov DWORD PTR [ebp+0x2c], edx
+    # Equal origin copy. The DLL clips to both packed surface extents.
+    cld
+    lea edx, [ebp+0x28]
+    push edx
+    push ebx
+    push eax
+    push DWORD PTR [primary_surface]
+    push DWORD PTR [esi]
+    call DWORD PTR [C4K_Copy_v1]
+    add esp, 20
+    test eax, eax
+    jz camera_empty
 camera_native:
     mov esp, ebp
     popad
