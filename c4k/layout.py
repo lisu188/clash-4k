@@ -31,7 +31,12 @@ class Layout:
 
     @property
     def filename(self):
-        return "Clash4K.exe" if str(self) == DEFAULT else f"Clash4K-{self}.exe"
+        return self.executable()
+
+    def executable(self, standalone=False):
+        size = "" if str(self) == DEFAULT else f"-{self}"
+        suffix = "-Standalone" if standalone else ""
+        return f"Clash4K{size}{suffix}.exe"
 
     @property
     def offset(self):

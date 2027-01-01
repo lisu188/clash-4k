@@ -13,7 +13,7 @@ Use the Windows bundle from the [Test workflow](https://github.com/lisu188/clash
 3. Choose **Build copy** to prepare the files or **Build and play** to start the selected copy in the game directory. **Verify** checks the files without making changes.
 4. To update a previous build, enable **Update older copies**. The builder preserves files that differ from its own installation record. **Copy original saves** only fills empty Clash4K slots.
 
-Once built, the generated executables run without Python. Each one needs `Clash4K.dll` and the installed game data. For the compact launcher, keep `Clash4K.cmd` and `Clash4K.pyzw` together. The same command-line options work with `py -3 -B Clash4K.pyzw`.
+Once built, the generated executables run without Python. Both build types use the installed game data. The default copies also need `Clash4K.dll`. For the compact launcher, keep `Clash4K.cmd` and `Clash4K.pyzw` together. The same command-line options work with `py -3 -B Clash4K.pyzw`.
 
 ## Command line
 
@@ -27,13 +27,20 @@ py -3 -B -m c4k --game 'C:\Clash' -r 3840x2160 -r 1920x1080 --verify
 
 Open `Clash4K.exe` for 3840×2160 or `Clash4K-1920x1080.exe` for the other copy. Keep `Clash4K.dll` beside the generated executables. Windows resolves the renderer through an explicit import at startup. The builder never attaches to a running process.
 
+### Standalone copies
+
+To run without an external renderer DLL, clear **Load Clash4K.dll at startup** in the launcher or add `--standalone` to the build and verification commands. This creates `Clash4K-Standalone.exe` at 4K or, for example, `Clash4K-1920x1080-Standalone.exe` at 1080p. The standalone builder includes the same compiled C++ code in the new executable and leaves the original imports in place. Both versions use the same Clash4K preferences and save slots.
+
+When updating the shared DLL, rebuild and verify all your DLL-based sizes together. To return to the original game, open `clash95.exe`. No launcher or mod file is required for the original.
+
 | Option | Effect |
 | --- | --- |
 | `--list` | Print common sizes. |
+| `--standalone` | Build or verify the copy with the renderer built in. Leave any installed DLL alone. |
 | `--launcher` | Include the two launcher files in the install or verification pass. |
 | `-r WIDTHxHEIGHT` | Choose an even width from 800 to 3840 and an even height from 600 to 2160. The default is 3840×2160. |
 | `--dry-run` | Check the game and build in memory without writing files. |
-| `--verify` | Rebuild in memory and compare the selected installed copies and DLL byte for byte. |
+| `--verify` | Rebuild in memory and compare the selected installed copies and any required DLL byte for byte. |
 | `--replace` | Update a prior build only if its current hash matches the local build record. |
 | `--import-saves` | Copy original numbered save pairs into empty Clash4K slots. Existing Clash4K slots take priority. |
 

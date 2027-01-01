@@ -20,7 +20,7 @@ def inspect(*args):
     return subprocess.check_output(args, cwd=ROOT, text=True)
 
 
-def renderer():
+def renderer(api):
     OUT.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=OUT) as work:
         obj = Path(work) / "renderer.o"
@@ -41,18 +41,32 @@ def renderer():
         run("ld", "-mi386pe", "--dll", "-s", "--no-insert-timestamp", "--entry", "0",
             "--dynamicbase", "--nxcompat", "--image-base", "0x6C340000",
             "--disable-auto-import", "-o", target, coff, "src/renderer.def")
+        # The standalone build links the very same relocation-free .text.
+        # Export offsets come from the compiler object before DLL packaging.
+        raw = obj.with_suffix(".bin")
+        run("objcopy", "-O", "binary", "-j", ".text", obj, raw)
+        text = raw.read_bytes()
+        exports = {}
+        for line in inspect("nm", "-g", "--defined-only", obj).splitlines():
+            value, kind, name = line.split()
+            if kind != "T" or not name.startswith("_C4K_"):
+                raise ValueError(f"Unexpected renderer symbol {name}.")
+            exports[name[1:]] = int(value, 16)
+        if set(exports) != set(api) or target.read_bytes().count(text) != 1:
+            raise ValueError("DLL and standalone renderer must match.")
         target.replace(DLL)
     print(hashlib.sha256(DLL.read_bytes()).hexdigest(), DLL.name)
+    return {"text": text.hex(), "exports": exports}
 
 
 if __name__ == "__main__":
     from assemble import assemble
     sys.path.insert(0, str(ROOT))
+    from c4k.imports import API
     from c4k.payload import HOOKS, MANIFEST, manifest
 
     run("g++", "-std=c++17", "-m32", "-ffreestanding", "-Wall", "-Wextra", "-Werror",
         "-fsyntax-only", "tests/geometry.cpp")
-    renderer()
-    assemble(ROOT, OUT / HOOKS)
+    assemble(ROOT, OUT / HOOKS, renderer(API))
     files = manifest(DLL.read_bytes(), (OUT / HOOKS).read_bytes())
     (OUT / MANIFEST).write_text(json.dumps(files, indent=2) + "\n", encoding="ascii")
