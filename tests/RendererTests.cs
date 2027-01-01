@@ -85,6 +85,7 @@ static class RendererTests
     {
         Check(IntPtr.Size == 4, "run the x86 test binary");
         MapTests.RoundTrip();
+        PaletteTests.Run();
         int[] draws = new int[56 * 7];
         Check(C4K_Frame_v1(3840, 2160, draws, 55) == 0, "small plan buffer");
         Check(C4K_Frame_v1(799, 600, draws, 56) == 0, "invalid dimensions");

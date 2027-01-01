@@ -326,198 +326,29 @@ shade_return_done:
     popad
     popfd
     ret
+# Target colors arrive in ESI. The snapshot and source colors are immutable
+# between captures. Only castle transitions use the extra pair of trim tables.
 shade_translate:
-    cmp DWORD PTR [shade_ready], 0x1
-    jne shade_palette
+    xor eax, eax
+    cmp DWORD PTR [shade_active], 1
+    jne .Lpalette_args
+    mov eax, offset flat:paint_lut
+.Lpalette_args:
+    push DWORD PTR [shade_ready]
+    push eax
+    push offset flat:target_palette
     push esi
-    mov edi, offset flat:target_palette
-    mov ecx, 0x100
-    repz cmps DWORD PTR [esi], DWORD PTR es:[edi]
-    pop esi
-    je shade_translated
-shade_palette:
-    mov edi, offset flat:target_palette
-    mov ecx, 0x100
-    rep movsd
-    mov esi, offset flat:source_palette
-    sub esp, 0x10
-    xor ebx, ebx
-shade_color:
-    xor eax, eax
-    movzx edx, BYTE PTR [esi+0x0]
-    imul edx, edx, 0x4
-    add eax, edx
-    movzx edx, BYTE PTR [esi+0x1]
-    imul edx, edx, 0x3
-    add eax, edx
-    movzx edx, BYTE PTR [esi+0x2]
-    imul edx, edx, 0x1
-    add eax, edx
-    shr eax, 0x4
-    add eax, 0x8
-    mov DWORD PTR [esp+0x0], eax
-    xor eax, eax
-    movzx edx, BYTE PTR [esi+0x0]
-    imul edx, edx, 0x2
-    add eax, edx
-    movzx edx, BYTE PTR [esi+0x1]
-    imul edx, edx, 0x5
-    add eax, edx
-    movzx edx, BYTE PTR [esi+0x2]
-    imul edx, edx, 0x1
-    add eax, edx
-    shr eax, 0x4
-    add eax, 0xc
-    mov DWORD PTR [esp+0x4], eax
-    xor eax, eax
-    movzx edx, BYTE PTR [esi+0x0]
-    imul edx, edx, 0x2
-    add eax, edx
-    movzx edx, BYTE PTR [esi+0x1]
-    imul edx, edx, 0x3
-    add eax, edx
-    movzx edx, BYTE PTR [esi+0x2]
-    imul edx, edx, 0x3
-    add eax, edx
-    shr eax, 0x4
-    add eax, 0x10
-    mov DWORD PTR [esp+0x8], eax
-    mov DWORD PTR [esp+0xc], 0x7fffffff
-    xor ecx, ecx
-    mov edi, offset flat:target_palette
-shade_nearest:
-    xor eax, eax
-    movzx edx, BYTE PTR [edi+0x0]
-    sub edx, DWORD PTR [esp+0x0]
-    imul edx, edx
-    add eax, edx
-    movzx edx, BYTE PTR [edi+0x1]
-    sub edx, DWORD PTR [esp+0x4]
-    imul edx, edx
-    add eax, edx
-    movzx edx, BYTE PTR [edi+0x2]
-    sub edx, DWORD PTR [esp+0x8]
-    imul edx, edx
-    add eax, edx
-    cmp eax, DWORD PTR [esp+0xc]
-    jae shade_next
-    mov DWORD PTR [esp+0xc], eax
-    mov BYTE PTR [remap_lut+ebx], cl
-shade_next:
-    add edi, 0x4
-    inc ecx
-    cmp ecx, 0x100
-    jb shade_nearest
-    add esi, 0x4
-    inc ebx
-    cmp ebx, 0x100
-    jb shade_color
-    add esp, 0x10
-    mov ebx, offset flat:remap_lut
-    mov esi, offset flat:snapshot
-    mov edi, offset flat:SHADED
-    mov ecx, offset flat:pixels
-shade_pixel:
-    lodsb
-    xlatb
-    stosb
-    dec ecx
-    jne shade_pixel
-    call shade_branch_2
-shade_translated:
-    ret
-shade_branch_2:
-    cmp DWORD PTR [shade_active], 0x1
+    push offset flat:source_palette
+    push offset flat:snapshot
+    push offset flat:SHADED
+    push offset flat:height
+    push offset flat:width
+    call DWORD PTR [C4K_Shade_v1]
+    add esp, 36
+    cmp eax, 2
+    jne .Lshade_done
+    cmp DWORD PTR [shade_active], 1
     jne trim_ready
-    mov esi, offset flat:source_palette
-    sub esp, 0x10
-    xor ebx, ebx
-shade_paint:
-    movzx eax, BYTE PTR [esi+0x0]
-    mov DWORD PTR [esp+0x0], eax
-    movzx eax, BYTE PTR [esi+0x1]
-    mov DWORD PTR [esp+0x4], eax
-    movzx eax, BYTE PTR [esi+0x2]
-    mov DWORD PTR [esp+0x8], eax
-    mov DWORD PTR [esp+0xc], 0x7fffffff
-    xor ecx, ecx
-    mov edi, offset flat:target_palette
-shade_paint_match:
-    xor eax, eax
-    movzx edx, BYTE PTR [edi+0x0]
-    sub edx, DWORD PTR [esp+0x0]
-    imul edx, edx
-    add eax, edx
-    movzx edx, BYTE PTR [edi+0x1]
-    sub edx, DWORD PTR [esp+0x4]
-    imul edx, edx
-    add eax, edx
-    movzx edx, BYTE PTR [edi+0x2]
-    sub edx, DWORD PTR [esp+0x8]
-    imul edx, edx
-    add eax, edx
-    cmp eax, DWORD PTR [esp+0xc]
-    jae shade_paint_next
-    mov DWORD PTR [esp+0xc], eax
-    mov BYTE PTR [paint_lut+ebx], cl
-shade_paint_next:
-    add edi, 0x4
-    inc ecx
-    cmp ecx, 0x100
-    jb shade_paint_match
-    add esi, 0x4
-    inc ebx
-    cmp ebx, 0x100
-    jb shade_paint
-    add esp, 0x10
-    mov esi, offset flat:target_palette
-    sub esp, 0x10
-    xor ebx, ebx
-shade_dim:
-    movzx eax, BYTE PTR [esi+0x0]
-    imul eax, eax, 0x3
-    shr eax, 0x2
-    mov DWORD PTR [esp+0x0], eax
-    movzx eax, BYTE PTR [esi+0x1]
-    imul eax, eax, 0x3
-    shr eax, 0x2
-    mov DWORD PTR [esp+0x4], eax
-    movzx eax, BYTE PTR [esi+0x2]
-    imul eax, eax, 0x3
-    shr eax, 0x2
-    mov DWORD PTR [esp+0x8], eax
-    mov DWORD PTR [esp+0xc], 0x7fffffff
-    xor ecx, ecx
-    mov edi, offset flat:target_palette
-shade_dim_match:
-    xor eax, eax
-    movzx edx, BYTE PTR [edi+0x0]
-    sub edx, DWORD PTR [esp+0x0]
-    imul edx, edx
-    add eax, edx
-    movzx edx, BYTE PTR [edi+0x1]
-    sub edx, DWORD PTR [esp+0x4]
-    imul edx, edx
-    add eax, edx
-    movzx edx, BYTE PTR [edi+0x2]
-    sub edx, DWORD PTR [esp+0x8]
-    imul edx, edx
-    add eax, edx
-    cmp eax, DWORD PTR [esp+0xc]
-    jae shade_dim_next
-    mov DWORD PTR [esp+0xc], eax
-    mov BYTE PTR [dim_lut+ebx], cl
-shade_dim_next:
-    add edi, 0x4
-    inc ecx
-    cmp ecx, 0x100
-    jb shade_dim_match
-    add esi, 0x4
-    inc ebx
-    cmp ebx, 0x100
-    jb shade_dim
-    add esp, 0x10
-    cld
     push offset flat:dim_lut
     push offset flat:paint_lut
     push offset flat:snapshot
@@ -528,4 +359,5 @@ shade_dim_next:
     add esp, 24
 trim_ready:
     mov DWORD PTR [shade_ready], 1
+.Lshade_done:
     ret
