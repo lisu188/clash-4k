@@ -2,7 +2,7 @@
 
 import struct
 
-from .imports import bind_renderer
+from .imports import API, bind_renderer
 from .pe import BASE, CODE, align, u32
 
 
@@ -25,14 +25,14 @@ def dimensions(layout):
 
 
 class Renderer:
-    def __init__(self, image, layout, obj):
+    def __init__(self, image, layout, obj, *, standalone=False):
         self.code = bytearray.fromhex(obj["text"])
         self.symbols = obj["symbols"]
         self.pointers = set()
         self.image = image
         self.layout = layout
         self.bss = 4096 + 2 * layout.pixels
-        imports = bind_renderer(image, self.code)
+        imports = self._standalone(obj) if standalone else bind_renderer(image, self.code)
         state = CODE + align(len(self.code), 4096)
         addresses = {".text": CODE, "IMAGE": BASE, "STATE": state,
                      "SHADED": state + 4096 + layout.pixels, **imports}
@@ -49,6 +49,33 @@ class Renderer:
         self._cursor_ranges()
         self._surface_table()
         self._draw_routines()
+
+    def _standalone(self, obj):
+        """Link our freestanding C++ object and a read-only table of entry points.
+
+        Both builds call the same cdecl functions. Here the loader relocates
+        the entries with the game and the original .idata remains unchanged.
+        """
+        try:
+            runtime = obj["runtime"]
+            text = bytes.fromhex(runtime["text"])
+            exports = runtime["exports"]
+            if (not isinstance(exports, dict) or set(exports) != set(API) or
+                    any(type(v) is not int or not 0 <= v < len(text) for v in exports.values())):
+                raise ValueError
+        except (KeyError, ValueError, TypeError) as error:
+            raise ValueError("Missing or invalid standalone renderer. Rebuild the bundle.") from error
+
+        self.code += bytes(align(len(self.code), 16) - len(self.code))
+        base = CODE + len(self.code)
+        self.code += text
+        self.code += bytes(align(len(self.code), 4) - len(self.code))
+        slots = {}
+        for name in API:
+            slots[name] = CODE + len(self.code)
+            self.pointers.add(len(self.code))
+            self.code += struct.pack("<I", base + exports[name])
+        return slots
 
     def address(self, name):
         return CODE + self.symbols[name]

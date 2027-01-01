@@ -23,7 +23,8 @@ class InstallTests(unittest.TestCase):
         # products. The original-backed tests exercise the real linker.
         for mock in (patch("c4k.install.verify_game"),
                      patch.object(Payload, "load", return_value=Payload(b"renderer", {})),
-                     patch("c4k.install.build", side_effect=lambda _, size, obj: str(size).encode())):
+                     patch("c4k.install.build", side_effect=lambda _, size, obj, standalone:
+                           (("static " if standalone else "") + str(size)).encode())):
             mock.start()
             self.addCleanup(mock.stop)
 
@@ -38,6 +39,22 @@ class InstallTests(unittest.TestCase):
         self.assertEqual((self.root / "clash4k.cfg").read_bytes(), b"my choices")
         self.assertEqual((self.root / "options.cfg").read_bytes(), b"original preferences")
         self.assertEqual(self.source.read_bytes(), b"fixture")
+
+    def test_standalone_is_independent_of_the_shared_dll(self):
+        install(self.root, [self.a, self.b], standalone=True)
+        self.assertFalse((self.root / LIBRARY).exists())
+        self.assertEqual((self.root / "Clash4K-Standalone.exe").read_bytes(), b"static 3840x2160")
+        other = self.root / "Clash4K-1366x768-Standalone.exe"
+        self.assertEqual(other.read_bytes(), b"static 1366x768")
+        install(self.root, [self.a, self.b])
+        (self.root / LIBRARY).write_bytes(b"another build")
+        install(self.root, [self.a, self.b], standalone=True, verify=True)
+        install(self.root, [self.b], standalone=True, replace=True)
+        self.assertEqual((self.root / LIBRARY).read_bytes(), b"another build")
+        self.assertEqual((self.root / self.b.filename).read_bytes(), b"1366x768")
+        other.write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "Preserving"):
+            install(self.root, [self.b], standalone=True, replace=True)
 
     def test_verify_detects_missing_or_wrong_dll(self):
         install(self.root, [self.a])

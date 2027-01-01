@@ -28,6 +28,15 @@ class ProfileTests(unittest.TestCase):
                 self.assertEqual(d["right_strip"] - d["canvas_start"], 640)
                 self.assertEqual(d["slab"] + d["below"], screen.pixels)
 
+    def test_bad_standalone_object(self):
+        offsets = dict.fromkeys(imports.API, 0)
+        for runtime in (None, {}, {"text": "ab", "exports": {}},
+                        {"text": "", "exports": offsets},
+                        {"text": "01", "exports": {**offsets, imports.API[0]: -1}}):
+            obj = {"symbols": {}, "text": "", "runtime": runtime}
+            with self.assertRaisesRegex(ValueError, "standalone"):
+                Renderer(None, Layout(800, 600), obj, standalone=True)
+
     def test_reject_incomplete_or_wrong_library(self):
         with tempfile.TemporaryDirectory() as work:
             folder = Path(work)
@@ -56,6 +65,24 @@ class ProfileTests(unittest.TestCase):
         table = pe.u32(dll, base + 20)
         addresses = table + pe.u32(dll, table + 28) - export
         ordinals = table + pe.u32(dll, table + 36) - export
+
+        # The embedded object's offsets must identify exactly the same bytes
+        # and functions as the DLL, regardless of DLL export ordinal ordering.
+        obj = Payload.load(OUT).hooks["runtime"]
+        raw = bytes.fromhex(obj["text"])
+        text = next(at for at in range(section, section + count * 40, 40)
+                    if dll[at:at + 8].rstrip(b"\0") == b".text")
+        text_rva, text_pos = pe.u32(dll, text + 12), pe.u32(dll, text + 20)
+        start = dll.index(raw)
+        names = table + pe.u32(dll, table + 32) - export
+        targets = {}
+        for i in range(pe.u32(dll, table + 24)):
+            name_at = table + pe.u32(dll, names + 4 * i) - export
+            name = dll[name_at:dll.index(b"\0", name_at)].decode("ascii")
+            ordinal = struct.unpack_from("<H", dll, ordinals + 2 * i)[0]
+            target = pe.u32(dll, addresses + ordinal * 4)
+            targets[name] = text_pos + target - text_rva - start
+        self.assertEqual(targets, obj["exports"])
 
         for at, fmt, value in ((optional + 96, "I", 0), (table + 24, "I", 0),
                                (ordinals, "H", 0xFFFF), (addresses, "I", 0),
@@ -86,6 +113,27 @@ class OriginalProfiles(unittest.TestCase):
     def setUpClass(cls):
         cls.original = (Path(GAME) / "clash95.exe").read_bytes()
         cls.payload = Payload.load(OUT)
+
+    def test_standalone_copies_use_relocated_renderer_slots(self):
+        hooks = self.payload.hooks
+        raw = bytes.fromhex(hooks["runtime"]["text"])
+        for size in ("800x600", "1366x768", "1920x1080", "3840x2160"):
+            with self.subTest(size=size):
+                out = patch.build(self.original, Layout.parse(size), hooks, standalone=True)
+                self.assertEqual(pe.u32(out, pe.CHECKSUM), pe.checksum(out))
+                pos = pe.u32(out, pe.SECTIONS + 7 * 40 + 20)
+                code = out[pos:]
+                base = pe.CODE + code.index(raw)
+                self.assertNotIn(b"Clash4K.dll\0", out)
+                for start, n in ((imports.IMPORTS, 8), (imports.IDATA, imports.SIZE)):
+                    self.assertEqual(out[start:start+n], self.original[start:start+n])
+                fields = pe.relocations(out)
+                for name, offset in hooks["runtime"]["exports"].items():
+                    for field in hooks["fields"][name]:
+                        slot = pe.u32(code, field)
+                        self.assertIn(pe.CODE + field, fields)
+                        self.assertIn(slot, fields)
+                        self.assertEqual(pe.u32(code, slot - pe.CODE), base + offset)
 
     def test_game_copies(self):
         for size in (*PRESETS, "802x602", "832x608"):

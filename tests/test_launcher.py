@@ -31,10 +31,17 @@ class LauncherTests(unittest.TestCase):
         with patch.object(launcher, "install") as install, patch.object(subprocess, "Popen") as run:
             gui.folder.set(str(Path.cwd()))
             gui.buttons["verify"].invoke()
-            install.assert_called_once_with(Path.cwd(), [Layout(800, 600)], verify=True)
+            install.assert_called_once_with(Path.cwd(), [Layout(800, 600)], verify=True,
+                                            standalone=False)
             self.assertIn("Verified", gui.status.get())
             gui.buttons["build"].invoke()
-            install.assert_called_with(Path.cwd(), [Layout(800, 600)], replace=True, import_saves=True)
+            install.assert_called_with(Path.cwd(), [Layout(800, 600)], replace=True,
+                                       import_saves=True, standalone=False)
+            gui.load_dll.set(False)
+            self.assertIn("Clash4K-800x600-Standalone.exe", gui.summary.get())
+            gui.buttons["verify"].invoke()
+            install.assert_called_with(Path.cwd(), [Layout(800, 600)], verify=True, standalone=True)
+            self.assertNotIn(".dll", gui.status.get())
             gui.resolution.set("801x601")
             gui.buttons["build"].invoke()
             self.assertIn("even", gui.status.get())
@@ -54,7 +61,8 @@ class LauncherTests(unittest.TestCase):
     def test_verify_ignores_write_options(self):
         with patch.object(launcher, "install") as install, patch.object(subprocess, "Popen") as run:
             launcher.run_action(".", "1280x720", "verify", replace=True, saves=True)
-            install.assert_called_once_with(Path.cwd(), [Layout(1280, 720)], verify=True)
+            install.assert_called_once_with(Path.cwd(), [Layout(1280, 720)], verify=True,
+                                            standalone=False)
             run.assert_not_called()
 
     def test_play_starts_only_the_selected_copy_in_its_game_folder(self):
@@ -74,6 +82,8 @@ class LauncherTests(unittest.TestCase):
                 install.side_effect = None
                 launcher.run_action(work, "1920x1080", "play")
                 run.assert_called_once_with([str(folder / "Clash4K-1920x1080.exe")], cwd=folder)
+                launcher.run_action(work, "3840x2160", "play", standalone=True)
+                run.assert_called_with([str(folder / "Clash4K-Standalone.exe")], cwd=folder)
 
     def test_reject_invalid_actions(self):
         with patch.object(launcher, "install") as install:
@@ -111,4 +121,9 @@ class LauncherTests(unittest.TestCase):
             subprocess.run([sys.executable, "-I", "-B", str(app), "--game", game,
                             "--dry-run", "--replace", "--launcher", "-r", "1920x1080"],
                            cwd=work, capture_output=True, text=True, check=True)
+            result = subprocess.run([sys.executable, "-I", "-B", str(app), "--game", game,
+                                     "--dry-run", "--standalone", "-r", "1920x1080"],
+                                    cwd=work, capture_output=True, text=True, check=True)
+            self.assertIn("Clash4K-1920x1080-Standalone.exe", result.stdout)
+            self.assertNotIn("Clash4K.dll", result.stdout)
             self.assertEqual(list(Path(work).iterdir()), [app])

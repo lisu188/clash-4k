@@ -247,9 +247,9 @@ def private_files(image):
         image.edit(va, new + b"\0", old + b"\0")
 
 
-def build(original, layout, hooks):
+def build(original, layout, hooks, *, standalone=False):
     image = Image(original)
-    renderer = Renderer(image, layout, hooks)
+    renderer = Renderer(image, layout, hooks, standalone=standalone)
     geometry(image, layout)
     controls(image, layout)
     adapters(image, renderer)

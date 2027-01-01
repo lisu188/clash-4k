@@ -13,7 +13,7 @@ import subprocess
 import tempfile
 
 
-def assemble(root, output):
+def assemble(root, output, runtime=None):
     source = Path(root) / "src" / "x86"
     output = Path(output).resolve()
     output.parent.mkdir(exist_ok=True)
@@ -60,8 +60,11 @@ def assemble(root, output):
             else:
                 raise ValueError(f"Unsupported relocation {line}")
             struct.pack_into("<I", code, pos, value & 0xFFFFFFFF)
-    output.write_text(json.dumps({"text": code.hex(), "symbols": symbols, "fields": fields},
-                                 separators=(",", ":"), sort_keys=True) + "\n", encoding="ascii")
+    result = {"text": code.hex(), "symbols": symbols, "fields": fields}
+    if runtime is not None:
+        result["runtime"] = runtime
+    output.write_text(json.dumps(result, separators=(",", ":"), sort_keys=True) + "\n",
+                      encoding="ascii")
     print(f"{len(code)} bytes, {len(symbols)} entries, {sum(map(len, fields.values()))} fixups")
 
 

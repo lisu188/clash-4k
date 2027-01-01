@@ -124,18 +124,19 @@ def publish(game, changes, directories):
 
 
 def install(game, layouts, *, dry_run=False, verify=False, replace=False,
-            import_saves=False, launcher=False, bundle=BUNDLE):
+            import_saves=False, launcher=False, standalone=False, bundle=BUNDLE):
     """Validate the entire request before publishing any output."""
     game = Path(game).resolve()
     if not layouts or verify and (dry_run or replace or import_saves):
         raise ValueError("Choose resolutions and a single install or verification mode.")
     source = original(game)
     payload = Payload.load(bundle)
-    products = {LIBRARY: payload.dll}
+    products = {} if standalone else {LIBRARY: payload.dll}
     if launcher:
         products.update(launcher_files(bundle))
     for layout in dict.fromkeys(layouts):
-        products[layout.filename] = build(source, layout, payload.hooks)
+        name = layout.executable(standalone)
+        products[name] = build(source, layout, payload.hooks, standalone=standalone)
 
     previous = owned_files(game)
     record = dict(previous)
