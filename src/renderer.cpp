@@ -27,6 +27,24 @@ bool valid_axis(int pixels, int border) {
 struct Rect { int left, top, right, bottom; };
 static_assert(sizeof(Rect) == 16);
 
+// Compare half-open byte ranges, including the addition on a 32-bit host.
+// Cursor addresses are passed by value. For canvas copies use pointer width.
+template<class Address> struct Range {
+    Address begin;
+    unsigned size;
+    bool separate(Range b) const {
+        Address end = begin + size, other = b.begin + b.size;
+        return begin && b.begin && end > begin && other > b.begin &&
+               (begin >= other || end <= b.begin);
+    }
+};
+
+struct Transfer {
+    Rect source;
+    int x, y;
+};
+static_assert(sizeof(Transfer) == 24);
+
 bool intersect(Rect r, Rect bounds, Rect &out) {
     r.left = max(r.left, bounds.left);
     r.top = max(r.top, bounds.top);
@@ -209,14 +227,7 @@ extern "C" int C4K_CursorAreas_v1(unsigned header, unsigned pixels, unsigned res
                                   unsigned nativePixels, unsigned physicalPixels,
                                   unsigned count) {
     if (!count || count > 3840 * 2160) return 0;
-    struct Area {
-        unsigned begin, size;
-        bool separate(Area b) const {
-            unsigned end = begin + size, other = b.begin + b.size;
-            return begin && b.begin && end > begin && other > b.begin &&
-                   (begin >= other || end <= b.begin);
-        }
-    };
+    using Area = Range<unsigned>;
     const Area cursor[] = {{header, 188}, {pixels, 4096}, {resources, 4112}, {sprite, 4}};
     const Area scene[] = {{native, 188}, {physical, 188},
                           {nativePixels, 640 * 480}, {physicalPixels, count}};
@@ -225,6 +236,45 @@ extern "C" int C4K_CursorAreas_v1(unsigned header, unsigned pixels, unsigned res
             if (!part.separate(image)) return 0;
     return cursor[1].separate(cursor[0]) && cursor[1].separate(cursor[2]) &&
            cursor[1].separate(cursor[3]);
+}
+
+// Copy native castle pixels at their centered position. Slot updates come
+// from the two six-unit rows of the Barracks. The quantity panel has a fixed
+// top left and can be partially redrawn. Reject unrecognized transfers before
+// touching either buffer so the adapter can use the original draw operation.
+extern "C" int C4K_Canvas_v1(int w, int h, Pixel *dst, const Pixel *src,
+                             unsigned action, const Transfer *piece) {
+    enum { Check, Mirror, Slot, Panel };
+    hd::Point origin{};
+    if (!valid(w, h) || action > Panel || !hd::center({w, h}, {640, 480}, origin)) return 0;
+    using Address = decltype(sizeof(0));
+    const Range<Address> screen{reinterpret_cast<Address>(dst), unsigned(w * h)};
+    const Range<Address> canvas{reinterpret_cast<Address>(src), 640 * 480};
+    if (!screen.separate(canvas)) return 0;
+    if (action == Check) return 1;
+
+    Rect r{0, 0, 639, 479};
+    if (action != Mirror) {
+        if (!piece) return 0;
+        r = piece->source;
+        if (piece->x != r.left || piece->y != r.top) return 0;
+        if (action == Slot) {
+            if (r.left < 126 || r.left > 481 || (r.left - 126) % 71 ||
+                (r.top != 75 && r.top != 206) ||
+                r.right != r.left + 32 || r.bottom != r.top + 64) return 0;
+        } else if (r.left != 220 || r.top != 289 || r.right < 220 || r.right >= 640 ||
+                   r.bottom < 289 || r.bottom >= 480) return 0;
+    }
+    const int width = r.right - r.left + 1;
+    for (int y = r.top; y <= r.bottom; ++y) {
+        Pixel *row = dst + (origin.y + y) * w + origin.x + r.left;
+        const Pixel *from = src + y * 640 + r.left;
+        // GCC emits inline string instructions for the native rows. The
+        // freestanding build rejects any dependency on a CRT memcpy.
+        if (action == Mirror) __builtin_memcpy(row, from, 640);
+        else for (int x = 0; x < width; ++x) row[x] = from[x];
+    }
+    return 1;
 }
 
 // The game passes inclusive endpoint coordinates. Keep the four outline

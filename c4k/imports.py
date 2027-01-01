@@ -8,7 +8,7 @@ LIBRARY = "Clash4K.dll"
 API = ("C4K_Frame_v1", "C4K_Margins_v1", "C4K_Trim_v1", "C4K_Camera_v1",
        "C4K_Project_v1", "C4K_Mouse_v1", "C4K_MapHit_v1", "C4K_Edges_v1",
        "C4K_Clip_v1", "C4K_Copy_v1", "C4K_Shade_v1",
-       "C4K_Cursor_v1", "C4K_CursorAreas_v1", "C4K_Minimap_v1")
+       "C4K_Cursor_v1", "C4K_CursorAreas_v1", "C4K_Minimap_v1", "C4K_Canvas_v1")
 IMPORTS = OPTIONAL + 96 + 8
 IDATA = 0xE8E00
 RVA = 0xEA000

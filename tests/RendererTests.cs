@@ -21,6 +21,7 @@ static class RendererTests
 
     static void Screen(int w, int h)
     {
+        CanvasTests.Screen(w, h);
         OverlayTests.Minimap(w, h);
         MapTests.Screen(w, h);
         ClipTests.Screen(w, h);
