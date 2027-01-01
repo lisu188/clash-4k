@@ -21,15 +21,67 @@ def manifest(dll, hooks):
     return {"version": 1, LIBRARY: digest(dll), HOOKS: digest(hooks)}
 
 
+def _renderer_exports(data):
+    """Read the actual PE32 name and ordinal tables without loading a DLL."""
+    def word(at):
+        return struct.unpack_from("<H", data, at)[0]
+
+    pe = u32(data, 0x3C)
+    optional = pe + 24
+    size = word(pe + 20)
+    if (data[:2] != b"MZ" or data[pe:pe + 6] != b"PE\0\0\x4c\x01"
+            or word(pe + 22) & 0x2002 != 0x2002 or word(optional) != 0x10B
+            or size < 104 or not u32(data, optional + 92)):
+        raise ValueError("Invalid PE32 DLL headers.")
+
+    sections = []
+    for i in range(word(pe + 6)):
+        at = optional + size + 40 * i
+        extent, rva, raw, start, flags = struct.unpack_from("<4I12xI", data, at + 8)
+        if start + raw > len(data):
+            raise ValueError("Truncated DLL section.")
+        sections.append((rva, min(extent or raw, raw), start, flags))
+
+    def locate(rva, count, access=0x40000000):
+        for base, extent, start, flags in sections:
+            if base <= rva and rva + count <= base + extent and flags & access == access:
+                return start + rva - base
+        raise ValueError("Unmapped DLL field.")
+
+    export_rva, extent = struct.unpack_from("<II", data, optional + 96)
+    if extent < 40:
+        raise ValueError("Missing renderer exports.")
+    table = locate(export_rva, extent)
+    nfunc, nname, funcs, names, ordinals = struct.unpack_from("<5I", data, table + 20)
+    funcs = locate(funcs, 4 * nfunc)
+    names = locate(names, 4 * nname)
+    ordinals = locate(ordinals, 2 * nname)
+    exports = set()
+    previous = b""
+    for i in range(nname):
+        ordinal = word(ordinals + 2 * i)
+        if ordinal >= nfunc:
+            raise ValueError("Invalid DLL ordinal.")
+        target = u32(data, funcs + 4 * ordinal)
+        if export_rva <= target < export_rva + extent:
+            raise ValueError("Unexpected forwarded renderer function.")
+        locate(target, 1, 0x60000000)
+        start = locate(u32(data, names + 4 * i), 1)
+        name = data[start:data.index(b"\0", start, table + extent)]
+        if name <= previous:
+            raise ValueError("Expected sorted, unique DLL exports.")
+        previous = name
+        exports.add(name.decode("ascii"))
+    return exports
+
+
 def verify_library(data):
-    """Check that the bundle targets the Win32 renderer API before writing."""
-    if len(data) >= 512 and data[:2] == b"MZ":
-        pe = u32(data, 0x3C)
-        if (pe <= len(data) - 0x100 and data[pe:pe + 6] == b"PE\0\0\x4c\x01"
-                and struct.unpack_from("<H", data, pe + 22)[0] & 0x2000
-                and data[pe + 24:pe + 26] == b"\x0b\x01"
-                and all(name.encode("ascii") + b"\0" in data for name in API)):
+    """Require named, callable exports for every display adapter."""
+    try:
+        if set(API).issubset(_renderer_exports(data)):
             return
+    except (ValueError, struct.error):
+        pass
     raise ValueError(f"{LIBRARY} is not the expected 32-bit display library.")
 
 
@@ -40,7 +92,8 @@ class Payload:
 
     @classmethod
     def load(cls, folder):
-        folder = Path(folder)
+        if isinstance(folder, str):
+            folder = Path(folder)
         try:
             expected = json.loads((folder / MANIFEST).read_text(encoding="ascii"))
             dll = (folder / LIBRARY).read_bytes()
