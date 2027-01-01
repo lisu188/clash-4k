@@ -4,9 +4,20 @@ Clash4K is an unofficial display mod for the English GOG edition of Clash for Wi
 
 **Development preview.** The renderer and builder have passed isolated Windows tests. A 1920×1080 launch on a hidden Windows desktop reached a DirectDraw `DDERR_UNSUPPORTED` dialog before the menu. In-game display and input validation are pending. Keep the original game available.
 
-## Build a copy
+## Windows launcher
 
-Use the Windows bundle from the [Test workflow](https://github.com/lisu188/clash-4k/actions/workflows/test.yml) or build the sources below. Extract the whole bundle to a writable folder and use Python 3.11 or newer. From that folder in PowerShell, substitute your installed game directory.
+Use the Windows bundle from the [Test workflow](https://github.com/lisu188/clash-4k/actions/workflows/test.yml) or build the sources below. Extract the entire bundle to a writable folder. Install Python 3.11 or newer with Tk and the Windows launcher.
+
+1. Open **Clash4K.cmd** and select the GOG folder containing `clash95.exe`.
+2. Choose a resolution, type an even size or click **Best fit** to use the physical desktop dimensions within the 4K limit. The graphics driver still needs to offer that mode.
+3. Choose **Build copy** to prepare the files or **Build and play** to start the selected copy in the game directory. **Verify** checks the files without making changes.
+4. To update a previous build, enable **Update older copies**. The builder preserves files that differ from its own installation record. **Copy original saves** only fills empty Clash4K slots.
+
+Once built, the generated executables run without Python. Each one needs `Clash4K.dll` and the installed game data. For the compact launcher, keep `Clash4K.cmd` and `Clash4K.pyzw` together. The same command-line options work with `py -3 -B Clash4K.pyzw`.
+
+## Command line
+
+From the full bundle or checkout in PowerShell, substitute your installed game directory.
 
 ```powershell
 py -3 -B -m c4k --game 'C:\Clash' --dry-run
@@ -19,6 +30,7 @@ Open `Clash4K.exe` for 3840×2160 or `Clash4K-1920x1080.exe` for the other copy.
 | Option | Effect |
 | --- | --- |
 | `--list` | Print common sizes. |
+| `--launcher` | Include the two launcher files in the install or verification pass. |
 | `-r WIDTHxHEIGHT` | Choose an even width from 800 to 3840 and an even height from 600 to 2160. The default is 3840×2160. |
 | `--dry-run` | Check the game and build in memory without writing files. |
 | `--verify` | Rebuild in memory and compare the selected installed copies and DLL byte for byte. |
@@ -35,7 +47,7 @@ The existing mouse and keyboard controls remain in use. The minimap and command 
 
 ## Files
 
-All generated resolutions share `sv4k\`, `clash4k.cfg` and `clash4k.rec`. The builder seeds preferences and records only when absent. Other private outputs are `clsh4.log`, `bttl4k.log`, `c4gfx\` and `GFX\c4gfx\`. The `Clash4K-build.json` receipt tracks generated executables and the library. You can always start the original `clash95.exe` to use the original slots. Back up Clash4K saves before removing any files.
+All generated resolutions share `sv4k\`, `clash4k.cfg` and `clash4k.rec`. The builder seeds preferences and records only when absent. Other private outputs are `clsh4.log`, `bttl4k.log`, `c4gfx\` and `GFX\c4gfx\`. The `Clash4K-build.json` receipt tracks generated executables, the library and any installed launcher. The installer checks the DLL’s PE32 export and ordinal tables before writing files. You can always start the original `clash95.exe` to use the original slots. Back up Clash4K saves before removing any files.
 
 ## Source build
 
@@ -44,7 +56,10 @@ Use Python 3.11+, GNU g++ and binutils with ELF i386 and i386pe support on x86-6
 ```sh
 python3 -B tools/build.py
 python3 -B -m unittest -v
+python3 -B tools/package.py
 ```
+
+The optional packaging step creates `build/Clash4K-Windows.zip` with the two launcher files, README and license. Its Python archive embeds only the builder sources and matched mod files.
 
 The build produces a matched `build/Clash4K.dll`, `build/hooks.json` and `build/renderer.json`. The freestanding C++17 renderer implements frame layout, terrain margins, castle trim, tile projection, map hit testing and camera conversion. [map.h](src/map.h) uses the same insets for drawing and picking. [hd_geometry.h](src/hd_geometry.h) handles configurable screen bounds and centering. The [x86 adapters](src/x86/hooks.s) bridge the game’s Watcom register convention, read the active game objects and store the results in the packed save fields. The renderer also clips inclusive lines, fills, sprites, outline sides and surface copies. [palette.h](src/palette.h) translates all 256 palette entries for dimmed map backgrounds and the castle border. The renderer reuses the shaded frame while the captured map and target palette are unchanged. The adapters keep track of the game’s active surface, drawing functions and redraw state. The linker resolves addresses for the selected screen, adds loader relocations and keeps render state in zero-filled memory. The drawing fragments and memory-surface dispatch table come from the verified local installation.
 
