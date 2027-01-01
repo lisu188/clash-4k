@@ -2,6 +2,26 @@
 # Keep the software cursor on the physical surface, protect its background
 # and mirror only the affected rows when recruiting or selling units.
 
+# Collect the inclusive source rectangle (EBX, ECX, stack) and destination
+# (stack) for the renderer. Only move the game's destination after a copy.
+.macro castle_transfer action, fallback
+    mov ebp, esp
+    push DWORD PTR [ebp+0x34]
+    push DWORD PTR [ebp+0x30]
+    push DWORD PTR [ebp+0x2c]
+    push DWORD PTR [ebp+0x28]
+    push DWORD PTR [ebp+0x18]
+    push DWORD PTR [ebp+0x10]
+    mov edx, esp
+    mov eax, \action
+    call castle_pixels
+    add esp, 24
+    test eax, eax
+    jz \fallback
+    add DWORD PTR [esp+0x30], offset flat:origin_x
+    add DWORD PTR [esp+0x34], offset flat:origin_y
+.endm
+
 .global slots_slot_blit
 slots_slot_blit:
     pushfd
@@ -16,58 +36,7 @@ slots_slot_blit:
     jne slots_fallback
     cmp DWORD PTR [esp+0x14], 0x0
     jne slots_fallback
-    mov eax, DWORD PTR [esp+0x10]
-    cmp eax, 0x7e
-    je slots_x_ok
-    cmp eax, 0xc5
-    je slots_x_ok
-    cmp eax, 0x10c
-    je slots_x_ok
-    cmp eax, 0x153
-    je slots_x_ok
-    cmp eax, 0x19a
-    je slots_x_ok
-    cmp eax, 0x1e1
-    je slots_x_ok
-    jmp slots_fallback
-slots_x_ok:
-    mov ecx, DWORD PTR [esp+0x18]
-    cmp ecx, 0x4b
-    je slots_y_ok
-    cmp ecx, 0xce
-    jne slots_fallback
-slots_y_ok:
-    cmp eax, DWORD PTR [esp+0x30]
-    jne slots_fallback
-    cmp ecx, DWORD PTR [esp+0x34]
-    jne slots_fallback
-    lea edx, [eax+0x20]
-    cmp edx, DWORD PTR [esp+0x28]
-    jne slots_fallback
-    lea edx, [ecx+0x40]
-    cmp edx, DWORD PTR [esp+0x2c]
-    jne slots_fallback
-    mov esi, DWORD PTR [modal_native_pixels]
-    imul edx, ecx, 0x280
-    add edx, eax
-    add esi, edx
-    mov edi, DWORD PTR [modal_physical_pixels]
-    imul edx, ecx, offset flat:width
-    add edx, eax
-    add edi, edx
-    add edi, offset flat:canvas_start
-    mov edx, 0x41
-    cld
-slots_copy_row:
-    mov ecx, 0x21
-    rep movsb
-    add esi, 0x25f
-    add edi, offset flat:width-33
-    dec edx
-    jne slots_copy_row
-slots_after_dirty_copy:
-    add DWORD PTR [esp+0x30], offset flat:origin_x
-    add DWORD PTR [esp+0x34], offset flat:origin_y
+    castle_transfer 2, slots_fallback
 slots_fallback:
     popad
     popfd
@@ -260,52 +229,7 @@ primary_panel_copy:
     jne primary_panel_done
     cmp DWORD PTR [esp+0x14], offset flat:primary_surface
     jne primary_panel_done
-    cmp DWORD PTR [esp+0x10], 0xdc
-    jne primary_panel_done
-    cmp DWORD PTR [esp+0x18], 0x121
-    jne primary_panel_done
-    cmp DWORD PTR [esp+0x30], 0xdc
-    jne primary_panel_done
-    cmp DWORD PTR [esp+0x34], 0x121
-    jne primary_panel_done
-    cmp DWORD PTR [esp+0x28], 0xdc
-    jb primary_panel_done
-    cmp DWORD PTR [esp+0x28], 0x27f
-    ja primary_panel_done
-    cmp DWORD PTR [esp+0x2c], 0x121
-    jb primary_panel_done
-    cmp DWORD PTR [esp+0x2c], 0x1df
-    ja primary_panel_done
-    mov eax, DWORD PTR [esp+0x28]
-    sub eax, DWORD PTR [esp+0x10]
-    inc eax
-    mov ebx, eax
-    mov ebp, DWORD PTR [esp+0x2c]
-    sub ebp, DWORD PTR [esp+0x18]
-    inc ebp
-    mov esi, DWORD PTR [modal_native_pixels]
-    mov eax, DWORD PTR [esp+0x18]
-    imul eax, eax, 0x280
-    add eax, DWORD PTR [esp+0x10]
-    add esi, eax
-    mov edi, DWORD PTR [modal_physical_pixels]
-    mov eax, DWORD PTR [esp+0x18]
-    imul eax, eax, offset flat:width
-    add eax, DWORD PTR [esp+0x10]
-    add eax, offset flat:canvas_start
-    add edi, eax
-    cld
-primary_panel_row:
-    mov ecx, ebx
-    rep movsb
-    add esi, 0x280
-    sub esi, ebx
-    add edi, offset flat:width
-    sub edi, ebx
-    dec ebp
-    jne primary_panel_row
-    add DWORD PTR [esp+0x30], offset flat:origin_x
-    add DWORD PTR [esp+0x34], offset flat:origin_y
+    castle_transfer 3, primary_panel_done
 primary_panel_done:
     popad
     popfd
