@@ -3,3 +3,8 @@ EXPORTS
     C4K_Frame_v1
     C4K_Margins_v1
     C4K_Trim_v1
+    C4K_Camera_v1
+    C4K_Project_v1
+    C4K_Mouse_v1
+    C4K_MapHit_v1
+    C4K_Edges_v1

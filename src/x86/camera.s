@@ -63,127 +63,57 @@ camera_empty:
     popfd
     ret 0x10
 
+# C4K_Camera_v1 preserves the center of the original 9x7 view. Keep the
+# unaligned save fields and the two different Watcom store sites here.
+# After the caller pushes Y, X and action, complete the cdecl arguments.
+.macro camera_pair
+    cld
+    push DWORD PTR [esi+WORLD_H]
+    push DWORD PTR [esi+WORLD_W]
+    push offset flat:height
+    push offset flat:width
+    call DWORD PTR [C4K_Camera_v1]
+    add esp, 28
+.endm
+
 .global load_camera
 load_camera:
-    mov DWORD PTR [eax+SCROLL_Y], edx
+    mov [eax+SCROLL_Y], edx
     pushfd
     pushad
     mov esi, eax
-    lea edi, [eax+SCROLL_X]
-    mov eax, DWORD PTR [esi+WORLD_W]
-    dec eax
-    cmp eax, 0x63
-    ja camera_done
-    mov eax, DWORD PTR [esi+WORLD_H]
-    dec eax
-    cmp eax, 0x63
-    ja camera_done
-    mov edx, DWORD PTR [esi+WORLD_W]
-    sub edx, offset flat:columns
-    jns camera_restore0_max
-    xor edx, edx
-camera_restore0_max:
-    mov eax, DWORD PTR [edi+0x0]
-    cmp eax, offset flat:half_cols-4
-    jle camera_restore0_zero
-    cmp eax, 0x64
-    jge camera_restore0_last
-    add eax, offset flat:camera_shift_x
-    cmp eax, edx
-    jle camera_restore0_store
-camera_restore0_last:
-    mov eax, edx
-    jmp camera_restore0_store
-camera_restore0_zero:
-    xor eax, eax
-camera_restore0_store:
-    mov DWORD PTR [edi+0x0], eax
-    mov edx, DWORD PTR [esi+WORLD_H]
-    sub edx, offset flat:rows
-    jns camera_restore1_max
-    xor edx, edx
-camera_restore1_max:
-    mov eax, DWORD PTR [edi+0x4]
-    cmp eax, offset flat:half_rows-3
-    jle camera_restore1_zero
-    cmp eax, 0x64
-    jge camera_restore1_last
-    add eax, offset flat:camera_shift_y
-    cmp eax, edx
-    jle camera_restore1_store
-camera_restore1_last:
-    mov eax, edx
-    jmp camera_restore1_store
-camera_restore1_zero:
-    xor eax, eax
-camera_restore1_store:
-    mov DWORD PTR [edi+0x4], eax
-    jmp camera_done
+    lea edi, [esi+SCROLL_X]
+    xor ecx, ecx                   # Load
+    jmp camera_convert
 
 .global save_camera
 save_camera:
-    mov DWORD PTR [edx+0x2230b], eax
+    mov [edx+0x2230b], eax
     pushfd
     pushad
     lea edi, [edx+0x22307]
-    mov esi, DWORD PTR [world_ptr]
+    mov esi, [world_ptr]
+    test esi, esi
+    jz camera_done
     jmp camera_encode
 
 .global serialize_camera
 serialize_camera:
-    mov DWORD PTR [esi+eax+0x2230b], edx
+    mov [esi+eax+0x2230b], edx
     pushfd
     pushad
     lea edi, [esi+eax+0x22307]
 camera_encode:
-    mov eax, DWORD PTR [esi+WORLD_W]
-    dec eax
-    cmp eax, 0x63
-    ja camera_done
-    mov eax, DWORD PTR [esi+WORLD_H]
-    dec eax
-    cmp eax, 0x63
-    ja camera_done
-    mov edx, DWORD PTR [esi+WORLD_W]
-    sub edx, 0x9
-    jns camera_outgoing0_max
-    xor edx, edx
-camera_outgoing0_max:
-    mov eax, DWORD PTR [edi+0x0]
-    cmp eax, offset flat:camera_shift_x
-    jle camera_outgoing0_zero
-    cmp eax, 0x64
-    jge camera_outgoing0_last
-    add eax, offset flat:half_cols-4
-    cmp eax, edx
-    jle camera_outgoing0_store
-camera_outgoing0_last:
-    mov eax, edx
-    jmp camera_outgoing0_store
-camera_outgoing0_zero:
-    xor eax, eax
-camera_outgoing0_store:
-    mov DWORD PTR [edi+0x0], eax
-    mov edx, DWORD PTR [esi+WORLD_H]
-    sub edx, 0x7
-    jns camera_outgoing1_max
-    xor edx, edx
-camera_outgoing1_max:
-    mov eax, DWORD PTR [edi+0x4]
-    cmp eax, offset flat:camera_shift_y
-    jle camera_outgoing1_zero
-    cmp eax, 0x64
-    jge camera_outgoing1_last
-    add eax, offset flat:half_rows-3
-    cmp eax, edx
-    jle camera_outgoing1_store
-camera_outgoing1_last:
-    mov eax, edx
-    jmp camera_outgoing1_store
-camera_outgoing1_zero:
-    xor eax, eax
-camera_outgoing1_store:
-    mov DWORD PTR [edi+0x4], eax
+    mov ecx, 1                     # Save
+camera_convert:
+    push DWORD PTR [edi+4]
+    push DWORD PTR [edi]
+    push ecx
+    camera_pair
+    cmp eax, -1
+    je camera_done
+    mov [edi], eax
+    mov [edi+4], edx
 camera_done:
     popad
     popfd
@@ -193,49 +123,19 @@ camera_done:
 minimap_center:
     pushfd
     pushad
-    mov edx, DWORD PTR [esi+WORLD_W]
-    dec edx
-    cmp edx, 0x63
-    ja camera_ignore
-    cmp ebx, edx
-    ja camera_ignore
-    sub edx, offset flat:columns-1
-    jns camera_max0
-    xor edx, edx
-camera_max0:
-    sub ebx, offset flat:half_cols
-    jns camera_low0
-    xor ebx, ebx
-camera_low0:
-    cmp ebx, edx
-    jbe camera_high0
-    mov ebx, edx
-camera_high0:
-    mov edx, DWORD PTR [esi+WORLD_H]
-    dec edx
-    cmp edx, 0x63
-    ja camera_ignore
-    cmp eax, edx
-    ja camera_ignore
-    sub edx, offset flat:rows-1
-    jns camera_max1
-    xor edx, edx
-camera_max1:
-    sub eax, offset flat:half_rows
-    jns camera_low1
-    xor eax, eax
-camera_low1:
-    cmp eax, edx
-    jbe camera_high1
-    mov eax, edx
-camera_high1:
-    cmp ebx, DWORD PTR [esi+SCROLL_X]
+    push eax
+    push ebx
+    push 2                         # Center on clicked tile
+    camera_pair
+    cmp eax, -1
+    je camera_ignore
+    cmp eax, [esi+SCROLL_X]
     jne camera_move
-    cmp eax, DWORD PTR [esi+SCROLL_Y]
+    cmp edx, [esi+SCROLL_Y]
     je camera_ignore
 camera_move:
-    mov DWORD PTR [esi+SCROLL_X], ebx
-    mov DWORD PTR [esi+SCROLL_Y], eax
+    mov [esi+SCROLL_X], eax
+    mov [esi+SCROLL_Y], edx
     popad
     popfd
     jmp 0x40dce7

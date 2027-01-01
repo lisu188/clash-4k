@@ -513,39 +513,6 @@ portraits_compose_deny:
     popad
     popfd
     ret
-portraits_pixel_army_exclusion:
-    pushfd
-    pushad
-    cmp DWORD PTR [lower_row_owner], 0x0
-    je portraits_pixel_continue
-    call squads_owner_state
-    cmp eax, 0x1
-    jne portraits_pixel_deny
-    movzx ecx, BYTE PTR [mouse_shift]
-    mov ebx, DWORD PTR [mouse_x]
-    mov edx, DWORD PTR [mouse_y]
-    sar ebx, cl
-    sar edx, cl
-    cmp ebx, 0x20
-    jl portraits_pixel_continue
-    cmp ebx, 0x1a2
-    jg portraits_pixel_continue
-    cmp edx, offset flat:height-82
-    jl portraits_pixel_continue
-    cmp edx, offset flat:height-17
-    jg portraits_pixel_continue
-portraits_pixel_deny:
-    mov DWORD PTR [esp+0x1c], 0x0
-    popad
-    popfd
-    ret
-portraits_pixel_continue:
-    popad
-    popfd
-    pushfd
-    pushad
-    mov esi, DWORD PTR [world_ptr]
-    jmp portraits_branch_2
 
 .global select_portrait
 select_portrait:

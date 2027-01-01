@@ -21,6 +21,7 @@ static class RendererTests
 
     static void Screen(int w, int h)
     {
+        MapTests.Screen(w, h);
         int[] plan = new int[56 * 7];
         int n = C4K_Frame_v1(w, h, plan, 56);
         Check(n > 0 && n <= 56, "frame count");
@@ -82,6 +83,7 @@ static class RendererTests
     static void Main()
     {
         Check(IntPtr.Size == 4, "run the x86 test binary");
+        MapTests.RoundTrip();
         int[] draws = new int[56 * 7];
         Check(C4K_Frame_v1(3840, 2160, draws, 55) == 0, "small plan buffer");
         Check(C4K_Frame_v1(799, 600, draws, 56) == 0, "invalid dimensions");
